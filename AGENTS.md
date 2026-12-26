@@ -9,20 +9,21 @@ Sliced Bread rules are required project conventions, not optional guidance.
 Keep `CLAUDE.md` as a pointer to this file so every agent follows one authoritative set
 of repository instructions.
 
-## Build Gate
+## Local verification
 
-**`just check-llm` is the gate. Run it before opening any PR — and only this command.**
+Run only tests that exercise the changed code, such as `just test-file <file>` or
+`just test -k <pattern>`. For bug fixes, show the same focused test failing before
+the fix and passing afterward. Skip local checks for prose-only changes.
+Never bypass mandatory Git hooks.
 
-```
-just check-llm   # lint + format + dead code + typecheck + tests + project coverage + diff coverage (95%)
-```
+Leave the full suite and repository-wide checks to CI. Do not run them locally
+unless explicitly requested. This includes unfiltered `just test`, `just lint`,
+`just check-llm`, `just build`, and `just build-ci`.
 
-It is token-efficient by design: on success it prints a single PASS line; on failure
-it prints only the failing step's output. Do not run the individual recipes to gate —
-`check-llm` covers lint, format, **dead code**, **typecheck**, tests, project coverage,
-and **diff coverage** in one shot. Diff coverage mirrors `codecov/patch`: it fails if the lines this
-branch changes (vs `origin/main`) aren't covered to 95% — catching a CI patch failure
-before you push. Dead code is `vulture` over `src/` only (config in `pyproject.toml`):
+### Coverage and dead code
+
+Diff coverage requires 95% coverage of changed lines against `origin/main`.
+Dead code detection uses `vulture` over `src/` only (config in `pyproject.toml`):
 code reachable solely from tests counts as dead, so deleting a symbol means deleting its
 tests too. Suppress a genuine false positive with a line-level `# noqa: V1xx`, or add a
 framework-owned name to `ignore_names` — never by widening `paths` to include `tests/`.
@@ -35,17 +36,6 @@ is an upper bound: a numeric `TEST_WORKERS` lowers it, and on a busy host the fr
 sizing (`TEST_WORKERS_MAX`, `tests/worker_pool.py`) lowers it more. Mark a new test module
 `real_process` when it spawns subprocesses, tmux, PTYs, lifeline helpers, or fake workers,
 or when it holds real cross-process locks.
-
-- **Green** (PASS line printed) → open the PR.
-- **Red** → do not open a PR. Fix the reported failure, then re-run `just check-llm`.
-
-`check-llm` is non-mutating (no autofix). If it fails on lint/format, run `just lint-fix`,
-then re-run the gate.
-
-Never substitute a pipeline- or framework-generic gate set (e.g. bare `pytest` +
-`ruff check` + `lint-imports` from an external tool's defaults) for this gate — when any
-orchestration (skills, sub-agents, CI scaffolding) asks "what are the quality gates", the
-answer is `just check-llm`, matching `quality_gates` in `milknado.toml`.
 
 ### Architecture gates
 
@@ -66,7 +56,6 @@ answer is `just check-llm`, matching `quality_gates` in `milknado.toml`.
 
 ## TUI Pull Request Evidence
 
-Open a pull request for TUI changes after `just check-llm` passes.
 Include before and after captures in the pull request description.
 Use the same terminal dimensions, theme, data, and interaction state for each pair.
 Capture both `milknado watch` and `milknado run` when shared presentation or controls change.
@@ -85,7 +74,7 @@ just lint           # Ruff check + format check (no changes — used by CI)
 just lint-fix       # Ruff check + format with autofix
 just test           # Run pytest (supports args: just test -k pattern)
 just test-file <f>  # Run a single test file
-just check-llm      # THE PR GATE — lint + format + dead code + typecheck + tests + project & diff coverage, quiet on success
+just check-llm      # Quiet repository-wide checks, including project and diff coverage
 just build          # Full pipeline with autofix (lint-fix → test → coverage)
 just build-ci       # Full pipeline no autofix — CI uses this
 just mcp-dev        # Run milknado-mcp under watchfiles, restarting on src/ changes
