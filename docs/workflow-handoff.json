@@ -1,0 +1,87 @@
+{
+  "bundle_version": 1,
+  "origin": {
+    "project_key": "paulnsorensen-milknado",
+    "work_id": "milknado-goal-delegation",
+    "revision_id": "rev-4b5528db82cb",
+    "revision_number": 1,
+    "record_digest": "sha256:cd7df4e08b80cd113726af062a0b1d2340e243b5a15552526fa8ddffd5e9d9dd"
+  },
+  "included": {
+    "operator": false,
+    "local": false
+  },
+  "record": {
+    "schema_version": 5,
+    "work_id": "milknado-goal-delegation",
+    "slug": "milknado-goal-delegation",
+    "title": "Explore a Milknado goal that delegates one workflow. Read docs/workflow-handoff.md and start with its design prompt.",
+    "created": "2026-12-29T08:04:26Z",
+    "project_key": "paulnsorensen-milknado",
+    "revision_id": "rev-4b5528db82cb",
+    "revision_number": 1,
+    "revision_digest": "sha256:7f08492dd8efc8b59329a4006977259f8403599b096a4623ee1f980b4514e1ce",
+    "orientation": "Explore a Milknado goal that delegates one workflow. Read docs/workflow-handoff.md and start with its design prompt.",
+    "working_context": [
+      "docs/workflow-handoff.md",
+      ".hallouminate/wiki/architecture/web-metaharness-view.md",
+      ".hallouminate/wiki/roadmaps/milestone-0-3-0/worker-coordinator-messaging.md",
+      "src/milknado/domains/wiki/importer.py",
+      "web/src/features/metaharness/model/tree.ts",
+      "scripts/spikes/t3_runtime/README.md",
+      "scripts/spikes/t3_web/README.md"
+    ],
+    "next_action": {
+      "move": "culture",
+      "orientation": "Explore a Milknado goal that delegates one workflow. Read docs/workflow-handoff.md and start with its design prompt.",
+      "artifact": null
+    },
+    "decisions": [
+      {
+        "entry_id": "d-4c6643f9dbda",
+        "kind": "decision",
+        "summary": "A Milknado node can represent a whole easy-cheese workflow.",
+        "state": "active",
+        "blocks_continuation": false,
+        "rationale": "Milknado owns prerequisites and acceptance across outcomes. The workflow manages its own steps, so there is no second scheduler for them.",
+        "superseded_by": null
+      }
+    ],
+    "questions": [
+      {
+        "entry_id": "q-bcd27e1302ab",
+        "kind": "question",
+        "summary": "Which trial should come first: exposing the actual blocker, or recovering a running workflow and its pending question from a second client?",
+        "state": "active",
+        "blocks_continuation": false,
+        "rationale": null,
+        "superseded_by": null
+      },
+      {
+        "entry_id": "q-4ab5de952dac",
+        "kind": "question",
+        "summary": "Which lifecycle guarantees require a workflow host rather than an external harness claiming tasks?",
+        "state": "active",
+        "blocks_continuation": false,
+        "rationale": null,
+        "superseded_by": null
+      }
+    ],
+    "artifact_links": [
+      {
+        "path": "docs/workflow-handoff.md",
+        "digest": "sha256:7f9c37e1fcb1401310c5cdd7dcdc136d2c4c8cce2bde1417e067d2a0bdf19bba",
+        "revision_id": "rev-4b5528db82cb",
+        "covers_entry_ids": [],
+        "ref": "repo:docs/workflow-handoff.md"
+      }
+    ],
+    "notes": "Trace coordinator identity as a prerequisite for worker messaging, including the gap between a parent tree and the dependency graph.\nCompare showing that blocker and its acceptance evidence with testing one real interactive workflow across a disconnect.\nThe web and runtime fixtures are separate, not a live integration.\nRecommend a first experiment and ask one design question before implementation.\nDo not start workers, transfer credentials or implement the planner.",
+    "notes_revision_number": 1,
+    "decisions_revision_number": 1
+  },
+  "record_digest": "sha256:cd7df4e08b80cd113726af062a0b1d2340e243b5a15552526fa8ddffd5e9d9dd",
+  "projection": "status: ok\nnext: culture\nartifact: \nExplore a Milknado goal that delegates one workflow. Read docs/workflow-handoff.md and start with its design prompt.\n\n# Wheypoint handoff\n\n## Gates\n\nnone\n\n## Open entries\n\n- q-bcd27e1302ab (question) — Which trial should come first: exposing the actual blocker, or recovering a running workflow and its pending question from a second client?\n- q-4ab5de952dac (question) — Which lifecycle guarantees require a workflow host rather than an external harness claiming tasks?\n\n## Decisions\n\n- d-4c6643f9dbda (decision) — A Milknado node can represent a whole easy-cheese workflow.\n  rationale: Milknado owns prerequisites and acceptance across outcomes. The workflow manages its own steps, so there is no second scheduler for them.\n\n## Directives\n\nnone\n\n## Notes\n\nTrace coordinator identity as a prerequisite for worker messaging, including the gap between a parent tree and the dependency graph.\nCompare showing that blocker and its acceptance evidence with testing one real interactive workflow across a disconnect.\nThe web and runtime fixtures are separate, not a live integration.\nRecommend a first experiment and ask one design question before implementation.\nDo not start workers, transfer credentials or implement the planner.\n\n## Context\n\n- docs/workflow-handoff.md\n- .hallouminate/wiki/architecture/web-metaharness-view.md\n- .hallouminate/wiki/roadmaps/milestone-0-3-0/worker-coordinator-messaging.md\n- src/milknado/domains/wiki/importer.py\n- web/src/features/metaharness/model/tree.ts\n- scripts/spikes/t3_runtime/README.md\n- scripts/spikes/t3_web/README.md\n\n## Artifacts\n\n- docs/workflow-handoff.md (digest: sha256:7f9c37e1fcb1401310c5cdd7dcdc136d2c4c8cce2bde1417e067d2a0bdf19bba, revision: rev-4b5528db82cb)\n\n## Links\n\nnone\n\n## Identifiers\n\nwork_id: milknado-goal-delegation\nrevision_id: rev-4b5528db82cb\nrecord_digest: sha256:cd7df4e08b80cd113726af062a0b1d2340e243b5a15552526fa8ddffd5e9d9dd\ndurability: canonical-local\nschema_version: 5\n",
+  "projection_digest": "sha256:e40285b110009556761a8a8f8c685b126a58e51c5c3cc71f85d225293aaaa5e4",
+  "bundle_digest": "sha256:d60ac8e1f38c9a5b499caa2420fac47f88f3d14d04fa17b33e6285f2b5bd2419"
+}

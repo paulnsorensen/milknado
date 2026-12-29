@@ -69,6 +69,27 @@ The inspected browser tests exercise graph effects, but their cancel fixture rec
 They do not prove real T3 provider cancellation.
 No live T3 integration check runs in this comparison.[^fixture-limit]
 
+## ADR-workflow-delegation-001: One node can cover a whole workflow [status: accepted]
+
+One Milknado node may represent an entire easy-cheese workflow.
+The node names the outcome. A run of the workflow is one attempt to deliver it.
+In this mode, easy-cheese directs the work inside the attempt.
+Milknado tracks prerequisites between nodes and decides whether the result satisfies the goal.
+The frontend can show individual steps and relay questions without scheduling those steps a second time.
+
+Requiring a node for every internal step would expose more controls but couple the graph to each workflow's implementation.
+Keep a separate node when another goal needs its result independently.
+This decision sets the boundary, not the backend, transport, or package split.
+
+### Optional workflow host for the frontend
+
+A useful trial would start a run from the web UI, close the browser, then return to answer a pending question.
+The same attempt should continue, and dependent nodes should wait for acceptance of its result.
+T3 Code documents how its Workflows feature (Labs) recovers after server restarts, avoids duplicate starts and accepts answers to pending questions.[^t3-workflows]
+Claude Code dynamic workflows can coordinate agents inside a session, but leaving the session requires a relaunch to continue.[^claude-workflows]
+These are different recovery guarantees, not live integration results.
+See the [earlier workflow executor decision](../history/workflow-executor-decision.md#removal-2026-10-17) for why the Claude-specific runner was removed.
+
 ## Pluggable execution backend and state ownership proposal
 
 Milknado would own goal state when T3 runs its workers through a pluggable execution backend.
@@ -130,4 +151,7 @@ A second backend would be added only for a demonstrated need; the interface alon
 [^view-model]: web/src/features/metaharness/model/tree.ts:11-26; web/src/features/metaharness/model/thread.ts:151-216; web/src/features/metaharness/ui/Composer.tsx:14-32; verified at c9250b8f039e4c06b38df728c3aade180a489614.
 [^fixture-limit]: tests/browser/test_metaharness_edits.py:127-164.
 
-_Source: pinned Milknado implementation and T3 Code comparison · Updated: 2026-11-18 · Supersedes: incomplete composer mapping; adds an unapproved backend proposal, not a runtime decision._
+[^t3-workflows]: [T3 Code Workflows](https://t3.codes/docs/workflows), “Enable workflows” and “CLI commands”.
+[^claude-workflows]: [Claude Code dynamic workflows](https://code.claude.com/docs/en/workflows), “Resume after you leave the session”.
+
+_Sources: pinned Milknado and T3 Code comparison (2026-11-18); workflow delegation decision and workflow documentation (2026-12-22). The backend remains a proposal._
