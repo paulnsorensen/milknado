@@ -336,6 +336,40 @@ def test_claim_refuses_non_task_node(repo: Path) -> None:
         _ = _call(milknado_todo_claim, node_id=goal_id, project_root=str(repo))
 
 
+def test_claim_refuses_undone_prerequisites_and_names_them(repo: Path) -> None:
+    _write_config(repo, gates=["true"])
+    graph, _cfg = open_graph(repo)
+    try:
+        goal = graph.add_node("goal", spec=NodeSpec(kind=NodeKind.GOAL)).id
+        done, explicit = (graph.add_node(name, parent_id=goal).id for name in ("done", "undone"))
+        task = graph.add_node("task", parent_id=goal, spec=NodeSpec(prereqs=(done, explicit))).id
+        child = graph.add_node("child", parent_id=task).id
+        assert graph.claim_node(done, "done-run", now="2026-01-01T00:00:00+00:00")
+        graph.mark_done(done)
+    finally:
+        graph.close()
+
+    with pytest.raises(ValueError, match=rf"node {task} .*prerequisites: {explicit}, {child}\b"):
+        _ = _call(milknado_todo_claim, node_id=task, worktree=False, project_root=str(repo))
+
+    graph, _cfg = open_graph(repo)
+    try:
+        refused, fenced_goal = graph.get_node(task), graph.get_node(goal)
+        assert refused is not None and fenced_goal is not None
+        assert (refused.status, refused.run_id) == (NodeStatus.PENDING, None)
+        assert fenced_goal.goal_run_id is None
+        for prerequisite in (explicit, child):
+            assert graph.claim_node(
+                prerequisite, f"run-{prerequisite}", now="2026-01-01T00:00:00+00:00"
+            )
+            graph.mark_done(prerequisite)
+    finally:
+        graph.close()
+
+    payload = _call(milknado_todo_claim, node_id=task, worktree=False, project_root=str(repo))
+    assert payload["node_id"] == task
+
+
 # ── milknado_todo_claim: per-node worktree policy (ADR-005) ─────────────────
 
 

@@ -28,6 +28,7 @@ from milknado.domains.common.agent_argv import NodeAgentSession, capture_session
 from milknado.domains.common.errors import (
     GitOperationError,
     InvalidTransition,
+    PrerequisitesIncomplete,
     QualityGatesNotConfigured,
     RebaseAbortError,
     RunFenceLostError,
@@ -517,6 +518,10 @@ class Executor:
             claimed = self._graph.claim_node(
                 node_id, owner_run_id, now=datetime.now(UTC).isoformat(), pid=os.getpid()
             )
+        except PrerequisitesIncomplete as exc:
+            # A prerequisite can appear after the ready-node read; defer the node, do not fail it.
+            self._slots.drop(node_id)
+            raise NodeClaimRejected(str(exc)) from exc
         except BaseException:
             self._slots.drop(node_id)
             raise

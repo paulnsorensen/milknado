@@ -242,6 +242,9 @@ which is correct across processes where an in-process mutex would not be.
   `ConcurrencyLimitReached(running, limit)` reports refusal without changing the task.
   `SELECT changes()` reports claim success inside the transaction; SQLite cursor `rowcount` is unreliable for this CTE-prefixed update.
   Dispatch refusal also releases newly acquired ancestor-goal claims.
+  A claimable task with an undone edge child raises `PrerequisitesIncomplete`, which names the blocking node IDs.
+  The check runs inside the claim transaction, so every dispatch path shares it: MCP claim, inline runs, detached loops, the run loop, and execution groups.
+  `Executor._admit` converts the refusal to `NodeClaimRejected`, so the run loop defers a node that gains a prerequisite after the ready-node read instead of failing it.
   Terminal transitions or fenced release free capacity; review redispatch retains the same node ownership.
 - **`run_id` is a fence**: every later ownership-gated write
   (`mark_terminal`, `release`, `set_pid`, `set_worktree`) carries

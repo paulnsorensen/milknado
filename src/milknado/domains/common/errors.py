@@ -85,6 +85,12 @@ class InvalidTransition(MilknadoError, ValueError):
         )
 
 
+class PrerequisitesIncomplete(MilknadoError, ValueError):
+    def __init__(self, node_id: int, blocking_ids: tuple[int, ...]) -> None:
+        ids_str = ", ".join(str(blocking_id) for blocking_id in blocking_ids)
+        super().__init__(f"node {node_id} has incomplete prerequisites: {ids_str}")
+
+
 class TransientDispatchError(MilknadoError):
     """Marker for errors that may be retried."""
 

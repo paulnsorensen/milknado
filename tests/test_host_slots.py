@@ -256,6 +256,18 @@ class TestDispatchAdmission:
                 _ = executor.dispatch(node.id, config)
             assert _free()
 
+    def test_prerequisite_added_after_scheduling_defers_dispatch(self, tmp_path: Path) -> None:
+        executor, graph, loop, config = _executor(tmp_path / "proj", 1)
+        with closing(graph):
+            node = graph.add_node("task")
+            prerequisite = graph.add_node("late prerequisite", parent_id=node.id)
+            with pytest.raises(NodeClaimRejected, match=f"prerequisites: {prerequisite.id}"):
+                _ = executor.dispatch(node.id, config)
+            current = graph.get_node(node.id)
+            assert current is not None and current.status is NodeStatus.PENDING
+            assert loop.runs_created == []
+            assert _free()
+
     def test_graph_capacity_refusal_releases_the_slot(self, tmp_path: Path) -> None:
         executor, graph, _, config = _executor(tmp_path / "proj", 1)
         with closing(graph):
