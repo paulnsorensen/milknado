@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -206,6 +207,31 @@ def test_corrupt_db_without_sidecars_quarantines_db_only(tmp_path: Path) -> None
     assert moved[0].read_bytes() == b"garbage" * 32
     _ = graph.add_node("recovered")
     assert [n.description for n in graph.get_all_nodes()] == ["recovered"]
+    graph.close()
+
+
+@pytest.mark.parametrize("journal_mode", ["WAL", "DELETE"])
+def test_locked_db_raises_without_quarantine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, journal_mode: str
+) -> None:
+    """Contention on a healthy shared graph must surface, not set the graph aside."""
+    db = tmp_path / "g.db"
+    graph = MikadoGraph(db)
+    _ = graph.add_node("shared")
+    graph.close()
+    holder = sqlite3.connect(db)
+    _ = holder.execute(f"PRAGMA journal_mode={journal_mode}")
+    _ = holder.execute("PRAGMA locking_mode=EXCLUSIVE")
+    _ = holder.execute("BEGIN EXCLUSIVE")
+    monkeypatch.setattr(sqlite3, "connect", partial(sqlite3.connect, timeout=0.05))
+
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        _ = MikadoGraph(db)
+
+    assert list(tmp_path.glob("*.corrupt-*")) == []
+    holder.close()
+    graph = MikadoGraph(db)
+    assert [node.description for node in graph.get_all_nodes()] == ["shared"]
     graph.close()
 
 
