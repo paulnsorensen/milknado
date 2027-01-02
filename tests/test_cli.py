@@ -2031,7 +2031,7 @@ def test_open_project_announces_loaded_plugins(
         result = _open_project(tmp_path)
 
     assert result is opened
-    open_mock.assert_called_once_with(tmp_path, None)
+    open_mock.assert_called_once_with(tmp_path)
     assert capsys.readouterr().out.strip() == "Plugin loaded: loaded-hook"
 
 

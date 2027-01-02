@@ -41,11 +41,8 @@ def typer_argument(*args: object, **kwargs: object) -> object:
     return _typer_argument(*args, **kwargs)
 
 
-def open_project_for_cli(
-    project_root: Path,
-    config: MilknadoConfig | None = None,
-) -> OpenProject:
-    project = open_project(project_root, config)
+def open_project_for_cli(project_root: Path) -> OpenProject:
+    project = open_project(project_root)
     for plugin in project.plugins:
         console.print(f"  Plugin loaded: {plugin.meta.name}")
     return project
