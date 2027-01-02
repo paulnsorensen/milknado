@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from typing import TypedDict, cast
 
 import milknado.domains.graph._coordinator_schema as _coordinator_schema
+import milknado.domains.graph._evidence as _evidence
 import milknado.domains.graph._goal_review_schema as _goal_review_schema
 import milknado.domains.graph._group_schema as _group_schema
 import milknado.domains.graph._node_claims as _node_claims
@@ -265,7 +266,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (62, "ALTER TABLE runs ADD COLUMN attempt_id TEXT REFERENCES task_attempts(attempt_id)"),
     *_task_attempt_schema.MIGRATIONS,
     *_node_reviews.MIGRATIONS,
-    *_node_claims.MIGRATIONS,
+    *(_node_claims.MIGRATIONS + _evidence.MIGRATIONS),
 ]
 
 SCHEMA_VERSION = max(version for version, _ in MIGRATIONS)
