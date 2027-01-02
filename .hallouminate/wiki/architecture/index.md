@@ -3,6 +3,7 @@
 <!-- HALLOUMINATE:INDEX-START -->
 - [adapters](./adapters.md) — Adapters — External-System Boundary
 - [batching](./batching.md) — Batching Domain — Parallel Batch Solver
+- [claims-and-acceptance](./claims-and-acceptance.md) — Claims and acceptance
 - [config-layering](./config-layering.md) — Config Layering — defaults → global → local
 - [distribution](./distribution.md) — Distribution — Portable Plugin Packaging (Skills + MCP) Across Harnesses
 - [entry-points](./entry-points.md) — Entry Points — CLI & MCP Server

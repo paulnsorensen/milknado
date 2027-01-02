@@ -406,7 +406,7 @@ class TestAutoReleaseOnCompletion:
 
     def test_goal_claim_released_when_goal_marked_done(self, graph: MikadoGraph) -> None:
         """mark_done on a claimed goal auto-releases the claim."""
-        goal_id, _ = _make_goal_with_task(graph)
+        goal_id = graph.add_node("goal", spec=NodeSpec(kind=NodeKind.GOAL)).id
         _ = graph.claim_or_reclaim_goal(goal_id, "run-A", now=now_iso())
         goal = graph.get_node(goal_id)
         assert goal is not None
@@ -519,7 +519,7 @@ class TestCancelAutoRelease:
         from milknado.domains.common import NodeStatus
         from milknado.domains.dispatch._runstate import make_run_id
 
-        goal_id, _ = _make_goal_with_task(graph)
+        goal_id = graph.add_node("goal", spec=NodeSpec(kind=NodeKind.GOAL)).id
         run_id = make_run_id(goal_id)
         _ = graph.claim_or_reclaim_goal(goal_id, run_id, now=now_iso())
         goal = graph.get_node(goal_id)

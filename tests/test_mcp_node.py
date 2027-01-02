@@ -349,7 +349,8 @@ def test_claim_refuses_undone_prerequisites_and_names_them(repo: Path) -> None:
     finally:
         graph.close()
 
-    with pytest.raises(ValueError, match=rf"node {task} .*prerequisites: {explicit}, {child}\b"):
+    blocked_by = rf"{explicit} 'undone' \(pending\); {child} 'child' \(pending\)"
+    with pytest.raises(ValueError, match=rf"node {task} .*prerequisites: {blocked_by}"):
         _ = _call(milknado_todo_claim, node_id=task, worktree=False, project_root=str(repo))
 
     graph, _cfg = open_graph(repo)

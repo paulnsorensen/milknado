@@ -61,6 +61,7 @@ class GraphNodeSummary(TypedDict):
 
 class GraphSummaryResponse(TypedDict):
     nodes: list[GraphNodeSummary]
+    readiness: NotRequired[list[Response]]  # noqa: V107 - set through explain=True
 
 
 class BatchSummary(TypedDict):

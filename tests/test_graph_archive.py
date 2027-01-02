@@ -69,12 +69,12 @@ class TestArchiveSubtree:
         self, graph: MikadoGraph
     ) -> None:
         goal = graph.add_node("goal")
+        _complete(graph, goal.id)
         done_child = graph.add_node("done", parent_id=goal.id)
         pending_child = graph.add_node("pending", parent_id=goal.id)
         running_child = graph.add_node("running", parent_id=goal.id)
         graph.mark_running(running_child.id)
         _complete(graph, done_child.id)
-        _complete(graph, goal.id)
         with pytest.raises(ArchiveIneligible) as excinfo:
             _ = _mutations.archive_subtree(graph_conn(graph), goal.id)
         assert excinfo.value.node_ids == (pending_child.id, running_child.id)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import cast
 
+from milknado.domains.graph._prerequisite_sql import satisfied
 from milknado.domains.graph._sqlite_rows import fetchall, fetchone
 
 
@@ -14,7 +15,7 @@ def validate_external_prerequisites(conn: sqlite3.Connection, tasks: tuple[int, 
         conn,
         "SELECT 1 FROM edges e JOIN nodes child ON child.id = e.child_id "
         + f"WHERE e.parent_id IN ({slots}) AND e.child_id NOT IN ({slots}) "
-        + "AND child.status != 'done' LIMIT 1",
+        + f"AND NOT ({satisfied('child')}) LIMIT 1",
         (*tasks, *tasks),
     )
     if blocked is not None:
@@ -38,7 +39,7 @@ def validate_task_prerequisites(conn: sqlite3.Connection, group_id: str, node_id
         "SELECT member.node_id FROM edges e JOIN nodes child ON child.id = e.child_id "
         + "LEFT JOIN execution_group_tasks member "
         + "ON member.node_id = child.id AND member.group_id = ? "
-        + "WHERE e.parent_id = ? AND child.status != 'done' "
+        + f"WHERE e.parent_id = ? AND NOT ({satisfied('child')}) "
         + "ORDER BY member.node_id IS NOT NULL LIMIT 1",
         (group_id, node_id),
     )

@@ -11,7 +11,8 @@ from typing_extensions import override
 
 import milknado.domains.graph._goal_review as _goal_review
 from milknado.domains.common import VALID_TRANSITIONS, NodeStatus
-from milknado.domains.common.errors import InvalidTransition, PrerequisitesIncomplete
+from milknado.domains.common.errors import InvalidTransition
+from milknado.domains.graph._blockers import assert_unblocked
 from milknado.domains.graph._goal_claims import release_goal_claim_on_terminal
 from milknado.domains.graph._goal_review_sql import (
     READY_NODE_ADMISSION_CTE,
@@ -19,7 +20,8 @@ from milknado.domains.graph._goal_review_sql import (
 )
 from milknado.domains.graph._group_reservation import claim_reservation_allows
 from milknado.domains.graph._owner_release import NO_OPEN_WORKERS as _NO_OPEN_WORKERS
-from milknado.domains.graph._sqlite_rows import fetchall, fetchone
+from milknado.domains.graph._prerequisite_sql import has_open_prerequisite
+from milknado.domains.graph._sqlite_rows import fetchone
 
 _NO_OPEN_WORKERS_ALIASED = (
     "NOT EXISTS (SELECT 1 FROM run_workers AS w WHERE w.node_id = n.id AND w.ended_at IS NULL)"
@@ -174,17 +176,6 @@ class HostCapacityFull(ConcurrencyLimitReached):
         return f"host worker capacity is full ({self.running}/{self.limit})"
 
 
-def _assert_prerequisites_done(conn: sqlite3.Connection, node_id: int) -> None:
-    blocking = fetchall(
-        conn,
-        "SELECT c.id FROM edges e JOIN nodes c ON c.id = e.child_id "
-        + "WHERE e.parent_id = ? AND c.status != 'done' ORDER BY c.id",
-        (node_id,),
-    )
-    if blocking:
-        raise PrerequisitesIncomplete(node_id, tuple(cast(int, row[0]) for row in blocking))
-
-
 def claim_node(
     conn: sqlite3.Connection,
     node_id: int,
@@ -212,7 +203,7 @@ def claim_node(
             (node_id,),
         )
         if node is not None and node["kind"] == "task" and node["status"] in _CLAIMABLE:
-            _assert_prerequisites_done(conn, node_id)
+            assert_unblocked(conn, node_id)
             running = cast(
                 int,
                 conn.execute(
@@ -248,13 +239,15 @@ def mark_terminal(
     *,
     preserve_recovery: bool = False,
 ) -> bool:
-    """Write a terminal status gated on the active run fence."""
+    """Write a terminal status gated on the run fence, and on prerequisites for DONE."""
     if status is NodeStatus.DONE:
         completed_at = datetime.now(UTC).isoformat()
         sql = (
             "UPDATE nodes SET status = ?, completed_at = ? "
             + "WHERE id = ? AND run_id = ? AND status = 'running' AND "
             + _NO_OPEN_WORKERS
+            + " AND NOT "
+            + has_open_prerequisite("nodes.id")
         )
         params: Sequence[object] = (NodeStatus.DONE.value, completed_at, node_id, run_id)
     elif status is NodeStatus.FAILED:

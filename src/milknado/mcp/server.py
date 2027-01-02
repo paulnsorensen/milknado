@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from dataclasses import asdict
 from typing import cast
 
 from milknado.app.plan_batches import _solve_manifest  # pyright: ignore[reportPrivateUsage]
@@ -38,12 +39,15 @@ def milknado_graph_summary(
     flavor: Flavor | None = None,
     page: tuple[int, int] = (100, 0),
     include_archived: bool = False,
+    explain: bool = False,
 ) -> GraphSummaryResponse:
     """Return a bounded page of Mikado nodes filtered in the graph query.
 
     ``page`` is ``(limit, offset)``. Each node includes id, status, and
     description; no matches returns an empty nodes list. ``include_archived``
-    surfaces soft-hidden (archived) nodes; default hides them.
+    surfaces soft-hidden (archived) nodes; default hides them. ``explain`` adds
+    ``readiness`` for every open node, ready ones first: the reason, the blockers,
+    the next command, and the nodes it unblocks. Filters do not apply to it.
     """
     want_status = parse_todo_status(status) if status is not None else None
     want_kind = parse_kind(kind) if kind is not None else None
@@ -51,21 +55,19 @@ def milknado_graph_summary(
     graph, cfg = open_graph(root)
     try:
         want_flavor = parse_flavor(flavor, cfg.flavor_registry) if flavor is not None else None
-        return {
-            "nodes": cast(
-                list[GraphNodeSummary],
-                cast(
-                    object,
-                    graph.get_node_summaries(
-                        status=want_status,
-                        kind=want_kind,
-                        flavor=want_flavor,
-                        page=page,
-                        include_archived=include_archived,
-                    ),
-                ),
-            )
+        nodes = graph.get_node_summaries(
+            status=want_status,
+            kind=want_kind,
+            flavor=want_flavor,
+            page=page,
+            include_archived=include_archived,
+        )
+        summary: GraphSummaryResponse = {
+            "nodes": cast(list[GraphNodeSummary], cast(object, nodes))
         }
+        if explain:
+            summary["readiness"] = [asdict(entry) for entry in graph.explain_readiness()]
+        return summary
     finally:
         graph.close()
 
