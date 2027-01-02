@@ -242,6 +242,8 @@ def render_brief(
     files = graph.files.for_node(node_id)
     labels = ("Task", "Prerequisites already done")
     lines = _brief_header(labels, node, context, orientation)
+    if findings := graph.rejection_findings(node_id):
+        lines.extend(("## Findings that rejected the last attempt", findings, ""))
 
     lines.append("## Relevant files")
     if files:

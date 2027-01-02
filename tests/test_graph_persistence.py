@@ -20,6 +20,7 @@ from milknado.domains.common.errors import ArchiveIneligible
 from milknado.domains.graph import (
     MikadoGraph,
     RunFenceLostError,
+    _node_reviews,
     _persistence,
     _run_persistence,
 )
@@ -560,6 +561,7 @@ class TestArchiveSeed:
         db = tmp_path / "g.db"
         conn = sqlite3.connect(str(db))
         create_tables(conn)
+        _ = conn.execute(_persistence.MIGRATIONS[0][1])
         _ = conn.execute("ALTER TABLE nodes DROP COLUMN archived_at")
         _ = conn.execute("PRAGMA user_version = 2")
         conn.commit()
@@ -580,6 +582,7 @@ class TestArchiveSeed:
             """INSERT INTO nodes (description, status, kind, created_at)
             VALUES ('pre-v3 done task', 'done', 'task', '2026-07-20T00:00:00+00:00')"""
         )
+        _ = conn.execute(_persistence.MIGRATIONS[0][1])
         _ = conn.execute("ALTER TABLE nodes DROP COLUMN archived_at")
         _ = conn.execute("PRAGMA user_version = 2")
         conn.commit()
@@ -681,11 +684,10 @@ def test_review_sequence_is_atomic_across_connections(tmp_path: Path) -> None:
         connection.row_factory = sqlite3.Row
         try:
             _ = barrier.wait(timeout=5)
-            return _run_persistence.insert_node_review(
+            return _node_reviews.insert_node_review(
                 connection,
                 node.id,
-                "approve",
-                f"review-{index}",
+                ("approve", f"review-{index}"),
                 f"2026-01-01T00:00:0{index}+00:00",
             )
         finally:

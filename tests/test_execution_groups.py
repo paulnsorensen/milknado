@@ -10,6 +10,7 @@ from milknado.domains.common.errors import GitOperationError
 from milknado.domains.dispatch.isolate import GroupWorktreeRequest, setup_group_worktree
 from milknado.domains.graph import GroupWorkspace, MikadoGraph
 from milknado.domains.graph._execution_groups import TaskOutcome
+from tests.graph_helpers import accept
 
 
 def _tasks(graph: MikadoGraph) -> tuple[int, int]:
@@ -32,6 +33,9 @@ def test_group_persists_membership_and_distinct_results(graph: MikadoGraph) -> N
     assert groups.tasks(group.id) == (first, second)
     first_attempt = groups.start_task(group.id, first, "run-a")
     groups.finish_task(first_attempt, TaskOutcome("done", "first result"))
+    with pytest.raises(ValueError, match="predecessor has not completed"):
+        _ = groups.start_task(group.id, second, "run-b")
+    accept(graph, first)
     second_attempt = groups.start_task(group.id, second, "run-b")
     groups.finish_task(second_attempt, TaskOutcome("failed", "second result"))
 
@@ -61,6 +65,7 @@ def test_file_ownership_conflict_between_groups_fails(graph: MikadoGraph) -> Non
     source = groups.create("graph-a", (first,), _workspace("a"))
     attempt = groups.start_task(source.id, first, "run-a")
     groups.finish_task(attempt, TaskOutcome("done", "first result"))
+    accept(graph, first)
     with pytest.raises(ValueError, match="file ownership"):
         _ = groups.create("graph-a", (second,), _workspace("b"))
 

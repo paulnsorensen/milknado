@@ -23,7 +23,7 @@ from milknado.app.graph_display import format_node, render_tree, summarize
 from milknado.domains.common import NodeKind, NodeSpec, NodeStatus
 from milknado.domains.graph import MikadoGraph, _reads
 from milknado.domains.reporting.harvest import build_harvest_summary
-from tests.graph_helpers import graph_conn
+from tests.graph_helpers import complete_and_accept, graph_conn
 
 
 def _archive(graph: MikadoGraph, *node_ids: int) -> None:
@@ -40,8 +40,7 @@ def _done_graph(graph: MikadoGraph):
     t1 = graph.add_node("Task 1", parent_id=root.id)
     t2 = graph.add_node("Task 2", parent_id=root.id)
     for task in (t1, t2):
-        graph.mark_running(task.id)
-        graph.mark_done(task.id)
+        complete_and_accept(graph, task.id)
     return root, t1, t2
 
 

@@ -50,6 +50,7 @@ from milknado.domains.graph import FinalizeTaskFailure, MikadoGraph
 from milknado.loop import RunStatus
 from milknado.loop._process_gate import SpawnOptions, StartEvidence, spawn_gated
 from milknado.loop._worker_release import LoopWorkerRelease
+from tests.graph_helpers import accept
 
 pytestmark = pytest.mark.real_process
 
@@ -1424,9 +1425,10 @@ class TestExecutorComplete:
         grandchild = graph.add_node("grandchild", parent_id=child.id)
         graph.mark_running(grandchild.id)
         result = ex.complete(grandchild.id, "main")
-        # child becomes ready once grandchild is done; root stays excluded.
-        assert child.id in result.newly_ready
-        assert root.id not in result.newly_ready
+        # A done grandchild still awaits acceptance, so nothing new is ready yet.
+        assert result.newly_ready == []
+        accept(graph, grandchild.id)
+        assert get_dispatchable_nodes(graph) == [child.id]
 
     def test_commit_message_includes_node_id_and_description(
         self,

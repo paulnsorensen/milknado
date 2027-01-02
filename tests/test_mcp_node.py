@@ -35,6 +35,7 @@ from milknado.mcp.node import (
     milknado_todo_claim,
 )
 from milknado.mcp.todo_mutate import milknado_set_subtree_status, milknado_todo_set_status
+from tests.graph_helpers import accept
 
 _DEAD_PID = 2**31 - 1  # no process can hold this; os.kill(_, 0) -> ProcessLookupError
 
@@ -346,6 +347,7 @@ def test_claim_refuses_undone_prerequisites_and_names_them(repo: Path) -> None:
         child = graph.add_node("child", parent_id=task).id
         assert graph.claim_node(done, "done-run", now="2026-01-01T00:00:00+00:00")
         graph.mark_done(done)
+        accept(graph, done)
     finally:
         graph.close()
 
@@ -364,6 +366,7 @@ def test_claim_refuses_undone_prerequisites_and_names_them(repo: Path) -> None:
                 prerequisite, f"run-{prerequisite}", now="2026-01-01T00:00:00+00:00"
             )
             graph.mark_done(prerequisite)
+            accept(graph, prerequisite)
     finally:
         graph.close()
 

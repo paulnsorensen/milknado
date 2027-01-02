@@ -13,6 +13,7 @@ from typing import TypedDict, cast
 import milknado.domains.graph._coordinator_schema as _coordinator_schema
 import milknado.domains.graph._goal_review_schema as _goal_review_schema
 import milknado.domains.graph._group_schema as _group_schema
+import milknado.domains.graph._node_reviews as _node_reviews
 import milknado.domains.graph._task_attempt_schema as _task_attempt_schema
 import milknado.domains.graph._worker_persistence as _worker_persistence
 import milknado.domains.graph.controller_capability as _controller_capability
@@ -21,7 +22,6 @@ from milknado.domains.graph._run_persistence import (
     deposit_review_verdict,
     finish_run,
     get_run,
-    insert_node_review,
     latest_run_message,
     recent_runs,
     runs_for_node,
@@ -35,7 +35,6 @@ __all__ = [
     "deposit_review_verdict",
     "finish_run",
     "get_run",
-    "insert_node_review",
     "latest_run_message",
     "recent_runs",
     "runs_for_node",
@@ -263,9 +262,8 @@ MIGRATIONS: list[tuple[int, str]] = [
     (60, _coordinator_schema.CREATE_EVENTS_STREAM_INDEX),
     (61, _task_attempt_schema.CREATE_TASK_ATTEMPTS),
     (62, "ALTER TABLE runs ADD COLUMN attempt_id TEXT REFERENCES task_attempts(attempt_id)"),
-    (63, _task_attempt_schema.CREATE_NODE_OUTCOME_INDEX),
-    (64, _task_attempt_schema.CREATE_RUN_ATTEMPT_INDEX),
-    (65, _task_attempt_schema.CREATE_LIVE_WORKER_INDEX),
+    *_task_attempt_schema.MIGRATIONS,
+    *_node_reviews.MIGRATIONS,
 ]
 
 SCHEMA_VERSION = max(version for version, _ in MIGRATIONS)

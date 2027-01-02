@@ -49,6 +49,7 @@ from milknado.domains.graph import (
     StartTaskAttempt,
 )
 from milknado.loop import RunStatus
+from tests.graph_helpers import accept
 
 pytestmark = pytest.mark.real_process
 
@@ -1049,6 +1050,7 @@ class TestRunLoopSingleNode:
         assert result.failed_total == 0
         assert result.root_done is False
 
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_solo_root_marked_done_without_spec_after_leaf_completes(
         self,
         run_loop: RunLoop,
@@ -1065,6 +1067,7 @@ class TestRunLoopSingleNode:
 
 
 class TestRunLoopParentChild:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_dispatches_leaf_not_root(
         self,
         run_loop: RunLoop,
@@ -1086,6 +1089,7 @@ class TestRunLoopParentChild:
         assert leaf_node is not None and leaf_node.status == NodeStatus.DONE
         assert root_node is not None and root_node.status == NodeStatus.DONE
 
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_leaf_done_root_marked_done_without_spec(
         self,
         run_loop: RunLoop,
@@ -1187,6 +1191,7 @@ class TestRunLoopStoppedOutcome:
 
 
 class TestRunLoopParallelLeaves:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_dispatches_parallel_leaves_not_root(
         self,
         run_loop: RunLoop,
@@ -1206,6 +1211,7 @@ class TestRunLoopParallelLeaves:
 
 
 class TestRunLoopConcurrencyLimit:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_respects_concurrency_limit(
         self,
         run_loop: RunLoop,
@@ -1536,6 +1542,7 @@ class TestRunLoopRebaseConflicts:
 
 
 class TestRunLoopFileConflicts:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_serializes_conflicting_nodes(
         self,
         graph: MikadoGraph,
@@ -1758,6 +1765,7 @@ class TestOrphanCleanupTransientRetries:
 
 
 class TestRootCompletionViaVerifySpec:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_root_marked_done_by_verify_spec_after_all_leaves_done(
         self,
         graph: MikadoGraph,
@@ -1832,6 +1840,7 @@ class TestRootCompletionViaVerifySpec:
 
 
 class TestRootCompletionStructuralFallback:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_root_marked_done_without_spec_when_all_leaves_done(
         self,
         graph: MikadoGraph,
@@ -1865,6 +1874,7 @@ class TestRootCompletionStructuralFallback:
         assert leaf_node is not None and leaf_node.status == NodeStatus.DONE
         assert verify_calls == []
 
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_missing_verifier_keeps_completed_leaves_pending(
         self,
         graph: MikadoGraph,
@@ -2191,6 +2201,7 @@ class TestHandleCompletionTimeout:
 
 
 class TestVerifySpecGapsPath:
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_gaps_outcome_calls_replan(
         self,
         graph: MikadoGraph,
@@ -2554,6 +2565,7 @@ class TestOwnerIdleWait:
         assert received[-1].failed == 1
         assert sleeps == [1.0]
 
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_completes_the_root_once_owner_work_is_done(
         self, graph: MikadoGraph, fake_loop: FakeLoop, config: ExecutionConfig
     ) -> None:
@@ -2569,6 +2581,7 @@ class TestOwnerIdleWait:
         assert sleeps == []
         _mock_attr(executor, "dispatch").assert_not_called()
 
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_waits_for_a_pending_goal_review_before_completing_the_root(
         self,
         graph: MikadoGraph,
@@ -2610,6 +2623,7 @@ class TestOwnerIdleWait:
         settled = graph.get_node(root.id)
         assert settled is not None and settled.status == NodeStatus.DONE
 
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_verifies_the_spec_once_per_idle_graph_state(
         self, graph: MikadoGraph, fake_loop: FakeLoop, config: ExecutionConfig
     ) -> None:
@@ -2641,6 +2655,29 @@ class TestOwnerIdleWait:
         settled = graph.get_node(root.id)
         assert settled is not None and settled.status == NodeStatus.PENDING
 
+    def test_settles_the_root_after_a_reviewer_accepts_the_last_result(
+        self, graph: MikadoGraph, fake_loop: FakeLoop, config: ExecutionConfig
+    ) -> None:
+        root = graph.add_node("root")
+        leaf = graph.add_node("finished leaf", parent_id=root.id)
+        graph.mark_running(leaf.id)
+        graph.mark_done(leaf.id)
+        scans: list[int] = []
+
+        def accept_on_third_scan() -> None:
+            scans.append(len(scans))
+            assert len(scans) < 50, "the run never saw the acceptance"
+            if len(scans) == 3:
+                accept(graph, leaf.id)
+
+        loop, _executor, sleeps = self._owner_loop(graph, fake_loop, accept_on_third_scan)
+
+        assert _wait_for_owner_work(loop, config, 4) == 0
+        assert sleeps == [1.0, 1.0]
+        settled = graph.get_node(root.id)
+        assert settled is not None and settled.status == NodeStatus.DONE
+
+    @pytest.mark.usefixtures("instant_reviewer")
     def test_owner_run_reports_the_idle_spec_verification(
         self,
         graph: MikadoGraph,

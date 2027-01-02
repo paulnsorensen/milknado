@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from typing import cast
 
 import milknado.domains.graph._goal_review as _goal_review
+import milknado.domains.graph._node_reviews as _node_reviews
 import milknado.domains.graph._persistence as _persistence
 import milknado.domains.graph._reads as _reads
 import milknado.domains.graph._run_persistence as _run_persistence
@@ -147,13 +148,12 @@ class _RunFacade(_SubFacade):
 
     @synchronized
     def insert_review(self, node_id: int, verdict: str, findings: str, created_at: str) -> int:
-        return _run_persistence.insert_node_review(
-            self._conn, node_id, verdict, findings, created_at
-        )
+        outcome = (verdict, findings)
+        return _node_reviews.insert_node_review(self._conn, node_id, outcome, created_at)
 
     @synchronized  # noqa: V105 - public graph sub-facade API
-    def reviews_for_node(self, node_id: int) -> list[_run_persistence.NodeReviewRecord]:
-        return _run_persistence.node_reviews_for_node(self._conn, node_id)
+    def reviews_for_node(self, node_id: int) -> list[_node_reviews.NodeReviewRecord]:
+        return _node_reviews.node_reviews_for_node(self._conn, node_id)
 
 
 class _SessionFacade(_SubFacade):

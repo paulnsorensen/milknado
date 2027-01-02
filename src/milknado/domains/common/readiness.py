@@ -16,6 +16,19 @@ class Blocker:
 
 
 @dataclass(frozen=True, slots=True)
+class AttemptReview:
+    """One recorded decision about the result of one attempt at a node.
+
+    ``attempt_id`` is the run that did the work, or None when the node was closed by hand.
+    """
+
+    attempt_id: str | None
+    reviewer: str
+    verdict: str
+    findings: str
+
+
+@dataclass(frozen=True, slots=True)
 class NodeReadiness:
     """The answer to "why is this node not ready?" for one node."""
 
@@ -27,3 +40,4 @@ class NodeReadiness:
     next_command: str
     blockers: tuple[Blocker, ...]
     unblocks: tuple[int, ...]
+    review: AttemptReview | None = None

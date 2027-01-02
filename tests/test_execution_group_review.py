@@ -14,6 +14,7 @@ from milknado.domains.graph import (
     MikadoGraph,
 )
 from milknado.domains.graph._execution_groups import TaskOutcome
+from tests.graph_helpers import complete_and_accept
 
 
 def _workspace(name: str) -> GroupWorkspace:
@@ -27,8 +28,7 @@ def test_external_prerequisite_is_required_at_admission_and_start(graph: MikadoG
     with pytest.raises(ValueError, match="external prerequisite"):
         _ = graph.groups.create("graph-a", (task.id,), _workspace("one"))
 
-    graph.mark_running(prerequisite.id)
-    graph.mark_done(prerequisite.id)
+    complete_and_accept(graph, prerequisite.id)
     group = graph.groups.create("graph-a", (task.id,), _workspace("one"))
     late_prerequisite = graph.add_node("late prerequisite")
     _ = graph.add_edge(task.id, late_prerequisite.id)

@@ -8,7 +8,8 @@ from typing import Generic, Literal, TypeVar
 from milknado.domains.common.session import SessionEvent, SessionView
 from milknado.domains.common.types import MikadoEdge, MikadoNode
 from milknado.domains.graph._goal_claims import GoalClaim
-from milknado.domains.graph._run_persistence import NodeReviewRecord, RunRecord
+from milknado.domains.graph._node_reviews import NodeReviewRecord
+from milknado.domains.graph._run_persistence import RunRecord
 from milknado.domains.graph.commands import CommandReceipt
 
 _T = TypeVar("_T")

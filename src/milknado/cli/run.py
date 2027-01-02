@@ -201,7 +201,7 @@ def _run(options: RunCommandOptions) -> None:
         run_execution_loop,
     )
     from milknado.app.run_tui import run_execution_tui
-    from milknado.cli._helpers import apply_runnable_root_exclusions
+    from milknado.cli._helpers import apply_runnable_root_exclusions, print_awaiting_acceptance
     from milknado.cli.web import OwnerWebContext, OwnerWebOptions, run_owner_web
     from milknado.domains.dispatch import reconcile_orphaned_runs
     from milknado.domains.execution import get_dispatchable_nodes
@@ -243,7 +243,11 @@ def _run(options: RunCommandOptions) -> None:
         )
         dispatchable = get_dispatchable_nodes(graph)
         if not any(node not in exclusions.excluded for node in dispatchable):
+            if graph.complete_root():
+                console.print("[green]All nodes complete. Root goal achieved.[/green]")
+                return
             console.print("No nodes ready for execution.")
+            print_awaiting_acceptance(graph)
             if exclusions.has_errors:
                 raise typer.Exit(code=1)
             return
@@ -270,6 +274,7 @@ def _run(options: RunCommandOptions) -> None:
             )
 
         _print_run_result(result)
+        print_awaiting_acceptance(graph)
         if result.strict_exit:
             raise typer.Exit(code=1)
     except ShutdownSignal as shutdown:

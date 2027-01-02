@@ -19,7 +19,7 @@ from typing_extensions import TypedDict
 from milknado.cli import app
 from milknado.domains.common import default_config
 from milknado.domains.graph import MikadoGraph
-from milknado.mcp._core import NodeSummary
+from milknado.mcp._core import NodeSummary, open_graph
 from milknado.mcp.rebalance import milknado_rebalance
 from milknado.mcp.server import milknado_graph_summary
 from milknado.mcp.todo import milknado_get_node, milknado_todo_tree
@@ -30,6 +30,8 @@ from milknado.mcp.todo_mutate import (
     milknado_todo_set_status,
     milknado_unarchive_node,
 )
+from tests.graph_helpers import accept
+from tests.graph_helpers import complete_and_accept as _complete
 
 runner = CliRunner()
 _T = TypeVar("_T")
@@ -62,11 +64,6 @@ def _call_get_node(**kwargs: object) -> _NodeDetails:
     return cast(_NodeDetails, cast(object, _call(milknado_get_node, **kwargs)))
 
 
-def _complete(graph: MikadoGraph, node_id: int) -> None:
-    graph.mark_running(node_id)
-    graph.mark_done(node_id)
-
-
 def _seed_done_subtree(root: str) -> tuple[int, int]:
     """goal with one task, both DONE; returns (goal_id, task_id)."""
     goal = _call(milknado_todo_add, description="g", kind="goal", project_root=root)
@@ -74,6 +71,9 @@ def _seed_done_subtree(root: str) -> tuple[int, int]:
         milknado_todo_add, description="t", kind="task", parent_id=goal["id"], project_root=root
     )
     _ = _call(milknado_todo_set_status, node_id=task["id"], status="done", project_root=root)
+    graph, _cfg = open_graph(Path(root))
+    accept(graph, task["id"])
+    graph.close()
     _ = _call(milknado_todo_set_status, node_id=goal["id"], status="done", project_root=root)
     return goal["id"], task["id"]
 

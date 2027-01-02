@@ -17,6 +17,7 @@ from milknado.app.run import (
     validate_worker_cmd,
 )
 from milknado.domains.common import WorktreeMode
+from milknado.domains.common.readiness import AttemptReview
 from milknado.domains.dispatch import (
     RUN_ID_RE,
     cancel_run,
@@ -214,25 +215,33 @@ _VALID_REVIEW_VERDICTS = frozenset({"approve", "reject"})
 
 @mcp.tool()
 def milknado_deposit_review(
-    run_id: str, verdict: str, findings_md: str, project_root: str = ""
+    run_id: str, verdict: str, findings_md: str, project_root: str = "", reviewer: str = ""
 ) -> Response:
-    """Persist a reviewer worker's structured verdict alongside the free-text result.
+    """Record a review verdict ("approve" or "reject") with its findings in markdown.
 
-    Called by a reviewer worker as its final step with `verdict` ("approve" or
-    "reject") and `findings_md` (the review findings in markdown). Stored as a
-    role='review' run message, distinct from milknado_deposit_result's role='result'.
-    Returns the run_id and the assigned message seq.
+    Without `reviewer`, a reviewer worker stores its verdict as a role='review' message on
+    its own `run_id`; returns the run_id and the message seq.
+    With `reviewer` (your run id or owner identity), `run_id` names the finished attempt
+    that you judged. Approve lets its dependents start. Reject returns the same node to
+    pending with the findings. The worker that did the work cannot decide.
+    Returns the run_id, node_id, and verdict.
     """
-    if not RUN_ID_RE.match(run_id):
+    if not reviewer and not RUN_ID_RE.match(run_id):
         raise ValueError(f"invalid run_id format: {run_id!r}")
     if verdict not in _VALID_REVIEW_VERDICTS:
         raise ValueError(
             f"invalid verdict {verdict!r}: must be one of {sorted(_VALID_REVIEW_VERDICTS)}"
         )
+    if reviewer.startswith("human:"):
+        raise ValueError("a human decides through: milknado graph accept <node_id>")
     root = resolve_project_root(project_root or None)
-    require_worker_run(run_id)
+    require_worker_run(reviewer or run_id)
     graph, _cfg = open_graph(root)
     try:
+        if reviewer:
+            node_id = graph.attempt_node_id(run_id)
+            graph.decide_attempt(node_id, AttemptReview(run_id, reviewer, verdict, findings_md))
+            return {"run_id": run_id, "node_id": node_id, "verdict": verdict}
         if graph.runs.get(run_id) is None:
             raise ValueError(f"run {run_id!r} not found")
         seq = graph.runs.deposit_review(run_id, verdict, findings_md, now_iso())

@@ -41,7 +41,7 @@ from milknado.domains.graph import (
     SnapshotValue,
 )
 from milknado.domains.graph._goal_claims import GoalClaim
-from milknado.domains.graph._run_persistence import NodeReviewRecord
+from milknado.domains.graph._node_reviews import NodeReviewRecord
 from milknado.domains.graph.commands import CommandReceipt
 
 _T = TypeVar("_T")

@@ -17,6 +17,7 @@ import pytest
 from milknado.domains.common import FlavorOverride, Gate, MilknadoConfig, NodeStatus, save_config
 from milknado.domains.graph import MikadoGraph
 from tests.execution_session_fixtures import init_repo
+from tests.graph_helpers import accept_finished_results
 from tests.run_cli_fixtures import git, lines, run_cli
 from tests.worker_fixtures import install_worker_command
 
@@ -173,7 +174,18 @@ def _execute(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plan: _Plan) -> _R
         repo / "milknado.toml",
     )
     code, output = run_cli(repo)
+    while _accept_finished(db):
+        code, output = run_cli(repo)
     return _Run(repo, ids, events, output, code)
+
+
+def _accept_finished(db: Path) -> int:
+    """Review is off, so each finished node waits for a decision between two runs."""
+    graph = MikadoGraph(db)
+    try:
+        return accept_finished_results(graph)
+    finally:
+        graph.close()
 
 
 def _assert_goal_achieved(run: _Run) -> None:

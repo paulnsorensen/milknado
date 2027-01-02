@@ -36,6 +36,7 @@ from milknado.domains.common import (
     NodeStatus,
 )
 from milknado.domains.graph._analytics_facade import _AnalyticsFacade, synchronized
+from milknado.domains.graph._attempt_facade import _AttemptFacade
 from milknado.domains.graph._edge_facade import _EdgeFacade
 from milknado.domains.graph._execution_groups import ExecutionGroupStore
 from milknado.domains.graph._facades import (
@@ -71,7 +72,7 @@ if TYPE_CHECKING:
 _logger = logging.getLogger(__name__)
 
 
-class MikadoGraph(_AnalyticsFacade, _EdgeFacade, _GoalReviewFacade):
+class MikadoGraph(_AnalyticsFacade, _AttemptFacade, _EdgeFacade, _GoalReviewFacade):
     """Thin facade over the graph slice's free-function modules.
 
     Public methods delegate to graph-slice modules; `StatusPipeline` observes

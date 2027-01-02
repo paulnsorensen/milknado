@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, cast
 import typer
 from rich.console import Console
 
-from milknado.domains.common import MilknadoConfig
+from milknado.domains.common import MilknadoConfig, NodeStatus
 from milknado.domains.graph import MikadoGraph
 from milknado.project import (
     OpenProject,
@@ -113,6 +113,19 @@ def apply_runnable_root_exclusions(graph: MikadoGraph, console: Console) -> Runn
     return RunnableRootExclusions(has_errors=has_errors, excluded=frozenset(excluded))
 
 
+def print_awaiting_acceptance(graph: MikadoGraph) -> None:
+    """List the finished nodes that hold back other work until someone accepts them."""
+    waiting = {
+        blocker.node_id: blocker
+        for entry in graph.explain_readiness()
+        for blocker in entry.blockers
+        if blocker.state.startswith(NodeStatus.DONE.value)
+    }
+    for node_id, blocker in sorted(waiting.items()):
+        typer.echo(f"[{node_id}] {blocker.title}: {blocker.state}")
+        typer.echo(f"    next: milknado graph accept {node_id}")
+
+
 def emit(text: str, out: Path | None) -> None:
     if out is None:
         typer.echo(text, nl=not text.endswith("\n"))
@@ -142,6 +155,7 @@ __all__ = [
     "load_or_default",
     "maybe_block_parent",
     "open_project_for_cli",
+    "print_awaiting_acceptance",
     "typer_argument",
     "typer_option",
     "_emit",
