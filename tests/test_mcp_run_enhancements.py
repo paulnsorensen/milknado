@@ -192,9 +192,9 @@ def _seed_run(
     graph, _cfg = open_graph(root)
     try:
         _ = graph._conn.execute(  # pyright: ignore[reportPrivateUsage]
-            "INSERT OR IGNORE INTO nodes (id, description, status, created_at) "
-            + "VALUES (?, ?, 'running', ?)",
-            (node_id, f"seeded-{node_id}", datetime.now(UTC).isoformat()),
+            "INSERT OR IGNORE INTO nodes (id, description, status, created_at, run_id) "
+            + "VALUES (?, ?, 'running', ?, ?)",
+            (node_id, f"seeded-{node_id}", datetime.now(UTC).isoformat(), run_id),
         )
         started_at = started_at or datetime.now(UTC).isoformat()
         log_path = log_path or str(root / ".milknado" / "runs" / f"{run_id}.log")

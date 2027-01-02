@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from milknado.domains.common.claims import LeaseRequest, NodeClaim
+from milknado.domains.common.evidence import EvidenceRef
 from milknado.domains.common.readiness import AttemptReview
-from milknado.domains.graph import _acceptance, _leases
+from milknado.domains.graph import _acceptance, _evidence, _leases
 from milknado.domains.graph._analytics_facade import synchronized
 from milknado.domains.graph._pipeline import StatusPipeline
 
@@ -37,6 +39,13 @@ class _AttemptFacade:
     def reclaim_expired(self, run_id: str, *, now: datetime | None = None) -> NodeClaim:
         """Free the node of one named attempt whose lease expired."""
         return _leases.reclaim(self._pipeline, self._conn, run_id, now or datetime.now(UTC))
+
+    @synchronized
+    def deposit_result(
+        self, run_id: str, payload: str, evidence: Sequence[EvidenceRef] = ()
+    ) -> int:
+        """Store a result with its references, only for a run that still owns the node."""
+        return _evidence.deposit_result(self._conn, run_id, payload, evidence)
 
     @synchronized
     def rejection_findings(self, node_id: int) -> str | None:

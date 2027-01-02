@@ -19,6 +19,7 @@ from milknado.domains.common import (
     NodeStatus,
     RunFenceLostError,
     RunResult,
+    SessionContext,
     resolve_flavor_profile,
     resolve_worker_tools,
 )
@@ -127,6 +128,13 @@ def _provision_claim_run(
             branch = isolated.worker_branch
             graph.set_worktree(node.id, run_id, str(wt_path), isolated.worker_branch)
             graph.runs.start(run_id, node.id, str(wt_path), now_iso(), None)
+            # The base lets the verifier see committed work, not only a dirty worktree.
+            graph.sessions.start(
+                run_id,
+                SessionContext(
+                    family=cfg.agent_family, cwd=str(wt_path), base_oid=isolated.base_oid
+                ),
+            )
         else:
             branch = current_branch_or_none(GitAdapter(root))
             graph.runs.start(run_id, node.id, str(root), now_iso(), None)

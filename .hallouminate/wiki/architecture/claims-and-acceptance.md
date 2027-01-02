@@ -87,6 +87,23 @@ Leases live in their own table, `node_claims`, because `task_attempts` counts th
 If a retry arrives while the first call still creates the checkout, it is refused.
 The alternative, to create the checkout again, could fail and end the first attempt.
 
+## Evidence for the reviewer
+
+`milknado_deposit_result(evidence=[{"kind": ..., "ref": ...}])` stores typed references with the result.[^evidence]
+The kinds are `commit` (SHA), `pull_request` (URL), `transcript`, and `handoff`. The last two are opaque strings.
+
+The rows belong to the attempt that `node_reviews` judges.
+`explain` shows them on the node, and after acceptance also on the nodes that depend on it.
+Milknado checks the shape of a reference, not that the commit or pull request exists.
+Free text in the payload was rejected, because a reviewer or a program cannot find a reference in it reliably.
+
+A run that no longer owns the node cannot deposit, with or without evidence.
+A runner worker has its own run ID, so it deposits for the run that owns the node.
+After an acceptance, the evidence is final.
+
+A claim that gets a worktree records its base commit, so `milknado_node_verify` accepts work that is already committed.
+Before that, only a dirty worktree could pass, and a commit SHA was useless as evidence.
+
 The design follows Beads, where one shared blocker predicate serves both claim and close.
 
 [^rule]: src/milknado/domains/graph/_prerequisite_sql.py.
@@ -94,5 +111,6 @@ The design follows Beads, where one shared blocker predicate serves both claim a
 [^late]: src/milknado/domains/graph/_status.py, `mark_terminal`; tests/test_graph_blockers.py, `test_prerequisite_added_mid_run_blocks_the_completion`.
 [^accept]: src/milknado/domains/graph/_prerequisite_sql.py, `satisfied`; `_acceptance.py`, `decide_attempt`; `_node_reviews.py`; tests/test_graph_acceptance.py.
 [^lease]: src/milknado/domains/graph/_leases.py; `_node_claims.py`; src/milknado/domains/common/claims.py; tests/test_graph_leases.py.
+[^evidence]: src/milknado/domains/common/evidence.py; src/milknado/domains/graph/_evidence.py; tests/test_graph_evidence.py.
 
 See [graph](./graph.md) for the state machine and [execution](./execution.md) for dispatch.

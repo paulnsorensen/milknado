@@ -17,6 +17,7 @@ from milknado.app.run import (
     validate_worker_cmd,
 )
 from milknado.domains.common import WorktreeMode
+from milknado.domains.common.evidence import parse_evidence
 from milknado.domains.common.readiness import AttemptReview
 from milknado.domains.dispatch import (
     RUN_ID_RE,
@@ -187,24 +188,31 @@ def milknado_run_cancel(run_id: str, project_root: str = "") -> RunDict:
 
 
 @mcp.tool()
-def milknado_deposit_result(run_id: str, payload: str, project_root: str = "") -> Response:
+def milknado_deposit_result(
+    run_id: str,
+    payload: str,
+    project_root: str = "",
+    evidence: list[dict[str, str]] | None = None,
+) -> Response:
     """Persist a worker's complete deliverable to the run's durable result sink.
 
     Called by a worker as its final step with its *complete* deliverable in
     `payload` (the full text, not a reference to content that lives only in the
     worker's own context). Stored as a role='result' run message so it survives the
     process boundary; milknado_run_inline_poll returns it under `result`. Returns the
-    run_id and the assigned message seq.
+    run_id and the assigned message seq. Refused when the run no longer owns the node.
+
+    `evidence` lists references for the reviewer, each {"kind": ..., "ref": ...}. Kinds:
+    "commit" (SHA), "pull_request" (URL), "transcript" and "handoff" (opaque strings).
     """
     if not RUN_ID_RE.match(run_id):
         raise ValueError(f"invalid run_id format: {run_id!r}")
     root = resolve_project_root(project_root or None)
     require_worker_run(run_id)
+    refs = parse_evidence(evidence or ())
     graph, _cfg = open_graph(root)
     try:
-        if graph.runs.get(run_id) is None:
-            raise ValueError(f"run {run_id!r} not found")
-        seq = graph.runs.deposit_message(run_id, "result", payload, now_iso())
+        seq = graph.deposit_result(run_id, payload, refs)
     finally:
         graph.close()
     return {"run_id": run_id, "seq": seq}

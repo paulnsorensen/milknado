@@ -111,6 +111,8 @@ def explain(
             judged = entry.review
             typer.echo(f"    last review: {judged.verdict} by {judged.reviewer}")
             typer.echo(f"        {judged.findings}")
+        for item in entry.evidence:
+            typer.echo(f"    [{item.node_id}] evidence: {item.kind} {item.ref}")
         if not entry.blockers:
             typer.echo(f"    next: {entry.next_command}")
 

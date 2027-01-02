@@ -22,7 +22,6 @@ from milknado.domains.common import (
     NodeKind,
     NodeSpec,
     NodeStatus,
-    SessionContext,
 )
 from milknado.domains.execution.completion import NO_GATES_CONFIGURED_MESSAGE
 from milknado.domains.graph import MikadoGraph
@@ -454,22 +453,11 @@ def test_claim_worktree_true_override_wins_over_false_profile_default(repo: Path
 # ── milknado_node_verify ─────────────────────────────────────────────────────
 
 
-def test_node_verify_passing_gates_returns_ok(repo: Path) -> None:
+def test_node_verify_accepts_committed_work_in_a_claimed_worktree(repo: Path) -> None:
     _write_config(repo, gates=["true"])
     node_id = _add_task(repo)
     claim = _call(milknado_todo_claim, node_id=node_id, project_root=str(repo))
     worktree = _worktree(claim)
-    base_oid = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=worktree, text=True
-    ).strip()
-    graph, _cfg = open_graph(repo)
-    try:
-        graph.sessions.start(
-            claim["run_id"],
-            SessionContext(family="claude", cwd=str(worktree), base_oid=base_oid),
-        )
-    finally:
-        graph.close()
     _ = (worktree / "out.txt").write_text("work\n", encoding="utf-8")
     for command in (["git", "add", "out.txt"], ["git", "commit", "-m", "work"]):
         _ = subprocess.run(command, cwd=worktree, check=True, capture_output=True)
@@ -478,18 +466,13 @@ def test_node_verify_passing_gates_returns_ok(repo: Path) -> None:
     assert verdict == {"ok": True, "feedback": ""}
 
 
-def test_node_verify_reports_missing_dispatch_base_for_empty_base(repo: Path) -> None:
+def test_node_verify_reports_missing_dispatch_base_for_an_in_place_claim(repo: Path) -> None:
     _write_config(repo, gates=["true"])
+    _ = (repo / ".gitignore").write_text(".milknado/\n", encoding="utf-8")
+    for command in (["git", "add", "-A"], ["git", "commit", "-m", "config"]):
+        _ = subprocess.run(command, cwd=repo, check=True, capture_output=True)
     node_id = _add_task(repo)
-    claim = _call(milknado_todo_claim, node_id=node_id, project_root=str(repo))
-    worktree = _worktree(claim)
-    graph, _cfg = open_graph(repo)
-    try:
-        graph.sessions.start(
-            claim["run_id"], SessionContext(family="claude", cwd=str(worktree), base_oid="")
-        )
-    finally:
-        graph.close()
+    claim = _call(milknado_todo_claim, node_id=node_id, worktree=False, project_root=str(repo))
 
     verdict = _call(milknado_node_verify, run_id=claim["run_id"], project_root=str(repo))
     assert verdict["ok"] is False

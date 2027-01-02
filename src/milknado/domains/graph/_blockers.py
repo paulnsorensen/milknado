@@ -12,6 +12,7 @@ from milknado.domains.common import MikadoNode, NodeKind, NodeStatus
 from milknado.domains.common.errors import PrerequisitesIncomplete
 from milknado.domains.common.readiness import Blocker, NodeReadiness
 from milknado.domains.graph._dispatch_readiness import ready_node_ids
+from milknado.domains.graph._evidence import evidence_for
 from milknado.domains.graph._node_claims import claim_of_run
 from milknado.domains.graph._node_reviews import latest_review
 from milknado.domains.graph._prerequisite_sql import has_open_prerequisite, satisfied
@@ -152,9 +153,9 @@ def _explain(
     )
     unblocks = tuple(cast(int, row[0]) for row in dependents)
     title, status = node.description, node.status.value
-    review = latest_review(conn, node.id)
+    review, evidence = latest_review(conn, node.id), evidence_for(conn, node.id)
     return NodeReadiness(
-        node.id, title, status, ready, reason, command, blockers, unblocks, review
+        node.id, title, status, ready, reason, command, blockers, unblocks, review, evidence
     )
 
 
