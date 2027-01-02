@@ -15,6 +15,7 @@ from milknado.domains.reporting.harvest import (
     _bounded_results,  # pyright: ignore[reportPrivateUsage]
     _truncate_result,  # pyright: ignore[reportPrivateUsage]
 )
+from tests.graph_helpers import complete_and_accept
 
 NOW = "2026-06-08T12:00:00Z"
 
@@ -55,8 +56,7 @@ def test_nested_tasks_are_walked(graph: MikadoGraph) -> None:
     parent = graph.add_node("t1", parent_id=goal_id, spec=NodeSpec(kind=NodeKind.TASK))
     child = graph.add_node("t1a", parent_id=parent.id, spec=NodeSpec(kind=NodeKind.TASK))
     for tid in (child.id, parent.id):
-        graph.mark_running(tid)
-        graph.mark_done(tid)
+        complete_and_accept(graph, tid)
     goal = graph.get_node(goal_id)
     assert goal is not None
     assert build_harvest_summary(graph, goal).tasks_done == 2

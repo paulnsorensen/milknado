@@ -31,8 +31,8 @@ from milknado.domains.graph import (
     SnapshotPage,
     SnapshotValue,
 )
+from milknado.domains.graph._node_reviews import NodeReviewRecord
 from milknado.domains.graph._run_models import RunRecord
-from milknado.domains.graph._run_persistence import NodeReviewRecord
 
 _CREATED = datetime(2026, 9, 12, tzinfo=UTC)
 

@@ -15,7 +15,11 @@ import milknado.domains.graph._owner_release as _owner_release
 import milknado.domains.graph._reads as _reads
 import milknado.domains.graph._transitions as _transitions
 from milknado.domains.common import MikadoNode, NodeStatus
-from milknado.domains.graph._blockers import assert_unblocked, open_prerequisites
+from milknado.domains.graph._blockers import (
+    NONE_CLOSING,
+    assert_unblocked,
+    open_prerequisites,
+)
 from milknado.domains.graph._pipeline import StatusPipeline
 from milknado.domains.graph._sqlite_rows import as_tuple as _values
 from milknado.domains.graph._sqlite_rows import fetchone
@@ -45,7 +49,11 @@ def _assert_execution_admitted(
 
 
 def _apply_subtree_status(
-    pipeline: StatusPipeline, conn: sqlite3.Connection, node: MikadoNode, target: NodeStatus
+    pipeline: StatusPipeline,
+    conn: sqlite3.Connection,
+    node: MikadoNode,
+    target: NodeStatus,
+    closing: frozenset[int] = NONE_CLOSING,
 ) -> bool:
     if node.status == target:
         return False
@@ -54,18 +62,22 @@ def _apply_subtree_status(
             reset_failed_attempts(conn, node.id)
             mark_pending(pipeline, conn, node.id)
         else:
-            transition_status(pipeline, conn, node.id, step)
+            transition_status(pipeline, conn, node.id, step, closing)
     return True
 
 
 def transition_status(
-    pipeline: StatusPipeline, conn: sqlite3.Connection, node_id: int, target: NodeStatus
+    pipeline: StatusPipeline,
+    conn: sqlite3.Connection,
+    node_id: int,
+    target: NodeStatus,
+    closing: frozenset[int] = NONE_CLOSING,
 ) -> None:
     if target is NodeStatus.RUNNING:
         _goal_review.assert_admitted(conn, node_id)
     _reject_archived(conn, node_id)
     if target in (NodeStatus.RUNNING, NodeStatus.DONE):
-        assert_unblocked(conn, node_id)
+        assert_unblocked(conn, node_id, closing)
     old = _reads.node_status(conn, node_id)
 
     def mutate() -> bool:
@@ -154,7 +166,11 @@ def set_todo_status(
 def set_subtree_status(
     pipeline: StatusPipeline, conn: sqlite3.Connection, root_id: int, target: NodeStatus
 ) -> int:
-    """Validate once, then atomically update each live subtree node children-first."""
+    """Validate once, then atomically update each live subtree node children-first.
+
+    Nodes that this call closes do not block each other: the caller reports them finished
+    together. A node that was already done still needs its acceptance first.
+    """
     _ = conn.execute("BEGIN IMMEDIATE")
     with conn:
         root = _reads.get_node(conn, root_id)
@@ -165,38 +181,31 @@ def set_subtree_status(
             root,
         )
         live = [node for node in ordered if node.archived_at is None]
+        closing = NONE_CLOSING
         if target is NodeStatus.DONE:
             validate_done_verification(conn, root_id, live)
+            closing = frozenset(n.id for n in live if n.status is not NodeStatus.DONE)
         for node in live:
             validate_todo_status(node, target)
             _assert_execution_admitted(conn, node, target)
-        return sum(_apply_subtree_status(pipeline, conn, node, target) for node in live)
+        return sum(_apply_subtree_status(pipeline, conn, node, target, closing) for node in live)
 
 
 def reconcile_completed_goals(pipeline: StatusPipeline, conn: sqlite3.Connection) -> int:
-    """Mark pending goals DONE when all direct children are already DONE.
+    """Mark pending goals DONE when every direct child is done and accepted.
 
-    Repeat because reconciling a child goal can make its parent eligible in the
-    same startup pass. Each candidate uses the bulk state-machine operation,
-    so its validation happens before any write.
+    One pass is enough: a goal that closes here still waits for its own acceptance
+    before it can satisfy its parent.
     """
-    completed = 0
-    while True:
-        candidates = [
-            node
-            for node in _reads.get_all_nodes(conn)
-            if node.kind.value == "goal" and node.status is NodeStatus.PENDING
-        ]
-        eligible = [
-            node
-            for node in candidates
-            if (children := _reads.get_children(conn, node.id))
-            and all(child.status is NodeStatus.DONE for child in children)
-        ]
-        if not eligible:
-            return completed
-        for goal in eligible:
-            completed += set_subtree_status(pipeline, conn, goal.id, NodeStatus.DONE)
+    eligible = [
+        node
+        for node in _reads.get_all_nodes(conn)
+        if node.kind.value == "goal"
+        and node.status is NodeStatus.PENDING
+        and _reads.get_children(conn, node.id)
+        and not open_prerequisites(conn, node.id)
+    ]
+    return sum(set_subtree_status(pipeline, conn, goal.id, NodeStatus.DONE) for goal in eligible)
 
 
 def complete_root(pipeline: StatusPipeline, conn: sqlite3.Connection) -> bool:
@@ -209,9 +218,9 @@ def complete_root(pipeline: StatusPipeline, conn: sqlite3.Connection) -> bool:
         root = _reads.get_root(conn)
         if root is None or root.status != NodeStatus.PENDING:
             return False
-        all_nodes = _reads.get_all_nodes(conn)
-        non_root = [n for n in all_nodes if n.id != root.id]
-        if not all(n.status == NodeStatus.DONE for n in non_root):
+        others = [n for n in _reads.get_all_nodes(conn) if n.id != root.id]
+        unfinished = any(n.status is not NodeStatus.DONE for n in others)
+        if not others or unfinished or open_prerequisites(conn, root.id):
             return False
         _goal_review.assert_admitted(conn, root.id)
         mark_running(pipeline, conn, root.id)

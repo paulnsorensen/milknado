@@ -228,7 +228,8 @@ def test_run_recovers_orphaned_worker_after_controller_sigkill(
     output = (tmp_path / "second.log").read_text(encoding="utf-8")
 
     assert code == 0, output
-    assert "All nodes complete. Root goal achieved." in output
+    assert "Loop ended: 1 dispatched, 1 completed, 0 failed." in output
+    assert f"milknado graph accept {project.leaf_id}" in output
     assert not pid_alive(orphan)
     assert _leaf_status(project) is NodeStatus.DONE
     assert _run_states(project).count("failed") == 1

@@ -40,7 +40,7 @@ from milknado.domains.graph import (
     SnapshotValue,
 )
 from milknado.domains.graph._goal_claims import GoalClaim
-from milknado.domains.graph._run_persistence import NodeReviewRecord
+from milknado.domains.graph._node_reviews import NodeReviewRecord
 
 _T = TypeVar("_T")
 _CREATED = datetime(2026, 9, 12, 12, 0, tzinfo=UTC)

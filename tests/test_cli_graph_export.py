@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from milknado.cli import app
 from milknado.domains.common import default_config
 from milknado.domains.graph import MikadoGraph
+from tests.graph_helpers import complete_and_accept
 
 runner = CliRunner()
 
@@ -110,8 +111,7 @@ def test_export_archived_node_only_included_with_include_archived_flag(tmp_path:
 
     config = default_config(tmp_path)
     graph = MikadoGraph(config.db_path)
-    graph.mark_running(task_id)
-    graph.mark_done(task_id)
+    complete_and_accept(graph, task_id)
     graph.mark_running(goal_id)
     graph.mark_done(goal_id)
     graph.close()

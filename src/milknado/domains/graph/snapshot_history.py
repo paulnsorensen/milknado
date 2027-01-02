@@ -10,7 +10,7 @@ from typing import TypeVar, cast
 from milknado.domains.common.session import SessionEvent
 from milknado.domains.common.types import MikadoNode, NodeKind
 from milknado.domains.graph._goal_claims import GoalClaim
-from milknado.domains.graph._run_persistence import NodeReviewRecord
+from milknado.domains.graph._node_reviews import NodeReviewRecord
 from milknado.domains.graph._session_persistence import event_page, view_session
 from milknado.domains.graph.snapshot_models import (
     ArtifactSnapshot,

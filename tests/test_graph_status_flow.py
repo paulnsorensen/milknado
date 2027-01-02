@@ -13,7 +13,7 @@ from milknado.domains.graph.status_flow import (
     subtree_post_order,
     validate_todo_status,
 )
-from tests.graph_helpers import graph_conn
+from tests.graph_helpers import accept, complete_and_accept, graph_conn
 
 _ALL = {
     NodeStatus.PENDING,
@@ -76,20 +76,19 @@ def test_post_order_deduplicates_cycles_and_deep_graph(graph: MikadoGraph) -> No
     assert nodes[-1].id == root.id
 
 
-def test_reconcile_completed_goals_recurses_upward(graph: MikadoGraph) -> None:
+def test_reconcile_completed_goals_waits_for_each_acceptance(graph: MikadoGraph) -> None:
     outer = graph.add_node("outer", spec=NodeSpec(kind=NodeKind.GOAL))
     inner = graph.add_node("inner", parent_id=outer.id, spec=NodeSpec(kind=NodeKind.GOAL))
     task = graph.add_node("task", parent_id=inner.id)
-    graph.mark_running(task.id)
-    graph.mark_done(task.id)
+    complete_and_accept(graph, task.id)
 
-    assert graph.reconcile_completed_goals() == 2
-    inner_node = graph.get_node(inner.id)
-    outer_node = graph.get_node(outer.id)
-    assert inner_node is not None
-    assert outer_node is not None
-    assert inner_node.status is NodeStatus.DONE
-    assert outer_node.status is NodeStatus.DONE
+    assert graph.reconcile_completed_goals() == 1
+    inner_node, outer_node = graph.get_node(inner.id), graph.get_node(outer.id)
+    assert inner_node is not None and inner_node.status is NodeStatus.DONE
+    assert outer_node is not None and outer_node.status is NodeStatus.PENDING
+
+    accept(graph, inner.id)
+    assert graph.reconcile_completed_goals() == 1
 
 
 def test_run_startup_reconciles_completed_goal_through_cli(
@@ -99,8 +98,7 @@ def test_run_startup_reconciles_completed_goal_through_cli(
 
     goal = graph.add_node("goal", spec=NodeSpec(kind=NodeKind.GOAL))
     task = graph.add_node("task", parent_id=goal.id)
-    graph.mark_running(task.id)
-    graph.mark_done(task.id)
+    complete_and_accept(graph, task.id)
 
     with (
         patch("milknado.cli.run._load_or_default", return_value=(object(), [])),

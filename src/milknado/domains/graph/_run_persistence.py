@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import UTC, datetime
-from typing import TypedDict, cast
+from typing import cast
 
 from milknado.domains.common import RunFenceLostError, RunResult
 from milknado.domains.graph._run_models import RunRecord as RunRecord
@@ -14,14 +14,6 @@ from milknado.domains.graph._sqlite_rows import as_tuple as _as_tuple
 from milknado.domains.graph._sqlite_rows import fetchall, fetchone
 
 _logger = logging.getLogger(__name__)
-
-
-class NodeReviewRecord(TypedDict):
-    node_id: int
-    round: int
-    verdict: str
-    findings: str
-    created_at: str
 
 
 _MAX_RETAINED_RUN_MESSAGES = 1000
@@ -245,48 +237,6 @@ def deposit_review_verdict(
                 (run_id, verdict, created_at, run_id),
             )
     return cast(int, _as_tuple(row)[0])
-
-
-def insert_node_review(
-    conn: sqlite3.Connection,
-    node_id: int,
-    verdict: str,
-    findings: str,
-    created_at: str,
-) -> int:
-    """Append a review verdict; the table assigns the next round for the node."""
-    sql = (
-        "INSERT INTO node_reviews (node_id, round, verdict, findings, created_at) "
-        "SELECT ?, COALESCE(MAX(round), 0) + 1, ?, ?, ? "
-        "FROM node_reviews WHERE node_id = ?"
-    )
-    if not conn.in_transaction:
-        _ = conn.execute("BEGIN IMMEDIATE")
-    with conn:
-        _ = conn.execute(sql, (node_id, verdict, findings, created_at, node_id))
-        row = fetchone(conn, "SELECT MAX(round) FROM node_reviews WHERE node_id = ?", (node_id,))
-        if row is None or row[0] is None:
-            raise RuntimeError("node review insert returned no row")
-    return cast(int, _as_tuple(row)[0])
-
-
-def node_reviews_for_node(conn: sqlite3.Connection, node_id: int) -> list[NodeReviewRecord]:
-    rows = fetchall(
-        conn,
-        "SELECT node_id, round, verdict, findings, created_at "
-        + "FROM node_reviews WHERE node_id = ? ORDER BY round",
-        (node_id,),
-    )
-    return [
-        {
-            "node_id": cast(int, values[0]),
-            "round": cast(int, values[1]),
-            "verdict": cast(str, values[2]),
-            "findings": cast(str, values[3]),
-            "created_at": cast(str, values[4]),
-        }
-        for values in (_as_tuple(row) for row in rows)
-    ]
 
 
 def latest_run_message(conn: sqlite3.Connection, run_id: str, role: str) -> str | None:

@@ -23,14 +23,10 @@ from milknado.domains.graph import MikadoGraph, _mutations, _status
 from milknado.domains.graph._goal_claims import get_goal_claim
 from milknado.domains.graph._persistence import SCHEMA_VERSION
 from milknado.domains.graph._pipeline import StatusPipeline
+from tests.graph_helpers import complete_and_accept as _complete
 from tests.graph_helpers import graph_conn
 
 STAMP = "2026-07-24T00:00:00+00:00"
-
-
-def _complete(graph: MikadoGraph, node_id: int) -> None:
-    graph.mark_running(node_id)
-    graph.mark_done(node_id)
 
 
 def _node(graph: MikadoGraph, node_id: int) -> MikadoNode:

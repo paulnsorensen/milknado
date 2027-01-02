@@ -16,6 +16,7 @@ import pytest
 from milknado.domains.common import FlavorOverride, Gate, MilknadoConfig, NodeStatus, save_config
 from milknado.domains.graph import MikadoGraph
 from tests.execution_session_fixtures import init_repo
+from tests.graph_helpers import accept
 from tests.run_cli_fixtures import git, lines, run_cli
 from tests.worker_fixtures import install_worker_command
 
@@ -124,7 +125,9 @@ def test_run_dispatches_gates_and_merges_worker_change(
     code, output = run_cli(repo)
 
     assert code == 0, output
-    assert "All nodes complete. Root goal achieved." in output
+    assert "Loop ended: 1 dispatched, 1 completed, 0 failed." in output
+    assert f"milknado graph accept {project.leaf_id}" in output
+    assert _statuses(project) == (NodeStatus.PENDING, NodeStatus.DONE)
     [worker_cwd] = lines(project.worker_log)
     worktree = Path(worker_cwd)
     assert worktree != repo
@@ -135,7 +138,26 @@ def test_run_dispatches_gates_and_merges_worker_change(
     assert f"Milknado-Node: {project.leaf_id}" in git(repo, "log", "-1", "--format=%B")
     assert git(repo, "show", f"feature:{_ARTIFACT}") == _ARTIFACT_TEXT.strip()
     assert (repo / _ARTIFACT).read_text(encoding="utf-8") == _ARTIFACT_TEXT
+
+    code, output = run_cli(repo)
+    assert code == 0, output
+    assert "No nodes ready for execution." in output
+    assert f"milknado graph accept {project.leaf_id}" in output
+
+    _accept_leaf(project)
+    code, output = run_cli(repo)
+
+    assert code == 0, output
+    assert "All nodes complete. Root goal achieved." in output
     assert _statuses(project) == (NodeStatus.DONE, NodeStatus.DONE)
+
+
+def _accept_leaf(project: _Project) -> None:
+    graph = MikadoGraph(project.repo / ".milknado" / "graph.db")
+    try:
+        accept(graph, project.leaf_id)
+    finally:
+        graph.close()
 
 
 def test_run_rejects_worker_change_when_gate_fails(

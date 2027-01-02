@@ -8,7 +8,7 @@ import pytest
 
 from milknado.domains.common import NodeKind, NodeSpec, NodeStatus
 from milknado.domains.graph import MikadoGraph, _dispatch_readiness
-from tests.graph_helpers import graph_conn
+from tests.graph_helpers import complete_and_accept, graph_conn
 
 
 def test_node_summaries_filter_and_page_in_sql(tmp_path: Path) -> None:
@@ -72,18 +72,15 @@ def test_undecomposed_goals_are_not_ready(tmp_path: Path) -> None:
     )
     _ = graph.add_edge(stub.id, dependency.id)
     dependency_task = graph.add_node("dependency task", parent_id=dependency.id)
-    graph.mark_running(dependency_task.id)
-    graph.mark_done(dependency_task.id)
-    graph.mark_running(dependency.id)
-    graph.mark_done(dependency.id)
+    complete_and_accept(graph, dependency_task.id)
+    complete_and_accept(graph, dependency.id)
     conn = graph_conn(graph)
 
     assert [node.id for node in graph.get_ready_nodes()] == [task.id]
     assert _dispatch_readiness.ready_node_ids(conn) == [task.id]
     assert _dispatch_readiness.dispatchable_count(conn) == 1
 
-    graph.mark_running(task.id)
-    graph.mark_done(task.id)
+    complete_and_accept(graph, task.id)
 
     assert [node.id for node in graph.get_ready_nodes()] == [decomposed.id]
     assert _dispatch_readiness.ready_node_ids(conn) == [decomposed.id]

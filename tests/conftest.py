@@ -9,6 +9,7 @@ import pytest
 
 from milknado.domains.common.protocols import CrgPort, GitPort, LoopPort
 from milknado.domains.graph import MikadoGraph
+from tests.graph_helpers import approve_each_result
 from tests.worker_fixtures import install_agent_guard, install_worker_stub
 from tests.worker_pool import free_core_workers
 
@@ -92,6 +93,12 @@ def graph(tmp_path: Path) -> Generator[MikadoGraph, None, None]:
     g = MikadoGraph(tmp_path / "test.db")
     yield g
     g.close()
+
+
+@pytest.fixture()
+def instant_reviewer(graph: MikadoGraph) -> None:
+    """Accept each finished node at once, for tests about what happens after acceptance."""
+    approve_each_result(graph)
 
 
 @pytest.fixture()

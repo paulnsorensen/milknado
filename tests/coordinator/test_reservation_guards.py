@@ -9,6 +9,7 @@ import pytest
 from milknado.domains.common import NodeStatus, WorkerIdentity, WorkerOwner
 from milknado.domains.coordinator.workflow import CoordinatorWorkflow
 from milknado.domains.graph import GroupWorkspace, MikadoGraph
+from tests.graph_helpers import accept
 
 
 def test_reserved_launch_rechecks_prerequisites(tmp_path: Path) -> None:
@@ -23,6 +24,7 @@ def test_reserved_launch_rechecks_prerequisites(tmp_path: Path) -> None:
             prerequisite.id, "prerequisite-run", now="2026-01-01T00:00:00+00:00"
         )
         graph.mark_done(prerequisite.id)
+        accept(graph, prerequisite.id)
         group = workflow.create_group(
             session, "main", (task.id,), GroupWorkspace("/tmp/task", "task", "provider")
         )
@@ -63,6 +65,7 @@ def test_running_launch_retry_ignores_prerequisite_drift(tmp_path: Path) -> None
             prerequisite.id, "prerequisite-run", now="2026-01-01T00:00:00+00:00"
         )
         graph.mark_done(prerequisite.id)
+        accept(graph, prerequisite.id)
         group = workflow.create_group(
             session, "main", (task.id,), GroupWorkspace("/tmp/task", "task", "provider")
         )

@@ -24,6 +24,7 @@ from milknado.cli._helpers import (
 from milknado.cli._helpers import (
     load_or_default as _load_or_default,
 )
+from milknado.domains.common.readiness import AttemptReview
 from milknado.domains.graph import (
     ControllerAuthorizationError,
     GoalReviewDecision,
@@ -106,8 +107,52 @@ def explain(
             typer.echo(f"        next: {blocker.next_command}")
         if entry.unblocks:
             typer.echo(f"    unblocks: {', '.join(map(str, entry.unblocks))}")
+        if entry.review is not None:
+            judged = entry.review
+            typer.echo(f"    last review: {judged.verdict} by {judged.reviewer}")
+            typer.echo(f"        {judged.findings}")
         if not entry.blockers:
             typer.echo(f"    next: {entry.next_command}")
+
+
+def _human_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+@graph_app.command("accept")
+def accept(
+    node_id: Annotated[int, typer_argument(help="Done node whose result you judged")],
+    reject: Annotated[
+        str | None, typer_option("--reject", help="Reject instead; give the findings to fix")
+    ] = None,
+    project_root: Annotated[
+        Path, typer_option("--project-root", help="Project root directory")
+    ] = DEFAULT_PROJECT_ROOT,
+) -> None:
+    """Accept a finished node so its dependents can start, or reject it for rework."""
+    if not _human_terminal():
+        console.print("[red]Acceptance by a human requires an interactive terminal.[/red]")
+        raise typer.Exit(code=1)
+    config, plugins = _load_or_default(project_root.resolve())
+    graph = _ensure_db(config, plugins)
+    try:
+        _ = graph.register_controller_master()
+        node = graph.get_node(node_id)
+        if node is None:
+            raise ValueError(f"node {node_id} not found")
+        verdict = "approve" if reject is None else "reject"
+        typer.echo(f"[{node.id}] {node.description} ({node.status.value}, {node.run_id})")
+        if not typer.confirm(f"Record {verdict} for this result?"):
+            raise typer.Exit(code=1)
+        reviewer = f"human:{getpass.getuser().strip() or 'unknown'}"
+        review = AttemptReview(node.run_id, reviewer, verdict, reject or "")
+        graph.decide_attempt(node_id, review)
+        typer.echo(f"Node {node_id}: {verdict} by {reviewer}.")
+    except (ControllerAuthorizationError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from None
+    finally:
+        graph.close()
 
 
 @graph_app.command("archive")

@@ -22,6 +22,7 @@ from milknado.domains.wiki.importer import (
     import_roadmap,
 )
 from milknado.domains.wiki.model import GoalDocument, Lifecycle
+from tests.graph_helpers import complete_and_accept
 
 ROADMAP_SLUG = "demo-roadmap"
 
@@ -506,8 +507,7 @@ def test_deprecated_reimport_detaches_prereq_and_archives_contained_subtree(
     task = graph.add_node("task", parent_id=old_id, spec=NodeSpec(kind=NodeKind.TASK))
     subgoal = graph.add_node("subgoal", parent_id=old_id, spec=NodeSpec(kind=NodeKind.GOAL))
     for child in (task, subgoal):
-        graph.mark_running(child.id)
-        graph.mark_done(child.id)
+        complete_and_accept(graph, child.id)
 
     _ = old_path.write_text(old_document.replace("lifecycle: active", "lifecycle: deprecated"))
     second = import_roadmap(root, ROADMAP_SLUG, graph)

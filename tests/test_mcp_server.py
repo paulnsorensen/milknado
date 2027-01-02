@@ -14,7 +14,7 @@ import pytest
 from fastmcp import Context
 
 from milknado.domains.common import RunResult, WorktreeMode
-from milknado.domains.common.errors import InvalidTransition
+from milknado.domains.common.errors import InvalidTransition, PrerequisitesIncomplete
 from milknado.domains.dispatch import reconcile_node_status
 from milknado.domains.graph import MikadoGraph, RunRecord
 from milknado.loop._process_adapter import ProcessAdapter
@@ -45,6 +45,7 @@ from milknado.mcp.todo_mutate import (
     milknado_todo_add,
     milknado_todo_set_status,
 )
+from tests.graph_helpers import accept
 
 pytestmark = [
     pytest.mark.real_process,
@@ -2078,6 +2079,13 @@ class TestSetSubtreeStatus:
         root = str(tmp_path)
         ids = self._goal_with_two_tasks(root)
         _ = _call(milknado_todo_set_status, node_id=ids["t1"], status="done", project_root=root)
+        with pytest.raises(PrerequisitesIncomplete, match="awaiting acceptance"):
+            _ = _call(
+                milknado_set_subtree_status, root_id=ids["goal"], status="done", project_root=root
+            )
+        graph, _cfg = open_graph(tmp_path)
+        accept(graph, ids["t1"])
+        graph.close()
         result = _call(
             milknado_set_subtree_status, root_id=ids["goal"], status="done", project_root=root
         )

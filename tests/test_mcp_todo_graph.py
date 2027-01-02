@@ -6,13 +6,14 @@ from typing import cast
 
 import pytest
 
-from milknado.mcp._core import NodeSummary
+from milknado.mcp._core import NodeSummary, open_graph
 from milknado.mcp.todo import milknado_todo_next
 from milknado.mcp.todo_mutate import (
     milknado_edit_node,
     milknado_todo_add,
     milknado_todo_set_status,
 )
+from tests.graph_helpers import accept
 
 
 def _call(tool: object, **kwargs: object) -> NodeSummary | None:
@@ -49,6 +50,10 @@ def test_todo_next_waits_for_named_prerequisite(tmp_path: Path) -> None:
         status="done",
         project_root=root,
     )
+    assert _call(milknado_todo_next, project_root=root) is None
+    graph, _cfg = open_graph(tmp_path)
+    accept(graph, prerequisite["id"])
+    graph.close()
     second = _call(milknado_todo_next, project_root=root)
     assert second is not None
     assert second["id"] == dependent["id"]

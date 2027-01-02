@@ -11,10 +11,12 @@ from milknado.domains.common import MikadoNode, NodeKind, NodeStatus
 from milknado.domains.common.errors import PrerequisitesIncomplete
 from milknado.domains.common.readiness import Blocker, NodeReadiness
 from milknado.domains.graph._dispatch_readiness import ready_node_ids
+from milknado.domains.graph._node_reviews import latest_review
 from milknado.domains.graph._prerequisite_sql import has_open_prerequisite, satisfied
 from milknado.domains.graph._sqlite_rows import fetchall, fetchone
 
 _BlockerMap = dict[int, tuple[Blocker, ...]]
+NONE_CLOSING: frozenset[int] = frozenset()
 
 
 def _next_command(node_id: int, kind: str, status: str, waits: bool) -> str:
@@ -26,6 +28,22 @@ def _next_command(node_id: int, kind: str, status: str, waits: bool) -> str:
     return f'milknado_todo_set_status(node_id={node_id}, status="done")'
 
 
+def _acceptance_state(
+    conn: sqlite3.Connection, node_id: int, attempt_id: str | None
+) -> tuple[str, str]:
+    """Describe a done node without an acceptance, and name the commands that decide it."""
+    latest = latest_review(conn, node_id)
+    judged = latest is not None and latest.attempt_id == attempt_id
+    state = "done, rejected in review" if judged else "done, awaiting acceptance"
+    human = f"milknado graph accept {node_id}"
+    if attempt_id is None:
+        return state, human
+    return state, (
+        f'milknado_deposit_review(run_id="{attempt_id}", verdict="approve" or "reject", '
+        + f"findings_md=..., reviewer=<not the worker>), or a human runs: {human}"
+    )
+
+
 def _open_prerequisites(conn: sqlite3.Connection, node_id: int | None = None) -> _BlockerMap:
     """Map each waiting node to its open prerequisites, for one node or the whole graph."""
     scope, params = ("", ()) if node_id is None else (" AND e.parent_id = ?", (node_id,))
@@ -33,17 +51,20 @@ def _open_prerequisites(conn: sqlite3.Connection, node_id: int | None = None) ->
         conn,
         "SELECT e.parent_id, c.id, c.description, c.status, c.kind, "
         + has_open_prerequisite("c.id")
-        + " FROM edges e JOIN nodes c ON c.id = e.child_id "
+        + ", c.run_id FROM edges e JOIN nodes c ON c.id = e.child_id "
         + f"WHERE NOT ({satisfied('c')}){scope} ORDER BY e.parent_id, c.id",
         params,
     )
     found: dict[int, list[Blocker]] = {}
     for row in rows:
-        blocker_id, status = cast(int, row[1]), cast(str, row[3])
-        waits = cast(int, row[5]) == 1
-        command = _next_command(blocker_id, cast(str, row[4]), status, waits)
+        blocker_id, state = cast(int, row[1]), cast(str, row[3])
+        if state == NodeStatus.DONE.value:
+            state, command = _acceptance_state(conn, blocker_id, cast(str | None, row[6]))
+        else:
+            waits = cast(int, row[5]) == 1
+            command = _next_command(blocker_id, cast(str, row[4]), state, waits)
         found.setdefault(cast(int, row[0]), []).append(
-            Blocker(blocker_id, cast(str, row[2]), status, command)
+            Blocker(blocker_id, cast(str, row[2]), state, command)
         )
     return {waiting: tuple(blockers) for waiting, blockers in found.items()}
 
@@ -53,10 +74,25 @@ def open_prerequisites(conn: sqlite3.Connection, node_id: int) -> tuple[Blocker,
     return _open_prerequisites(conn, node_id).get(node_id, ())
 
 
-def assert_unblocked(conn: sqlite3.Connection, node_id: int) -> None:
-    """Refuse to start or close a node while a prerequisite is open."""
-    if blockers := open_prerequisites(conn, node_id):
+def assert_unblocked(
+    conn: sqlite3.Connection, node_id: int, closing: frozenset[int] = NONE_CLOSING
+) -> None:
+    """Refuse to start or close a node while a prerequisite outside ``closing`` is open."""
+    blockers = tuple(b for b in open_prerequisites(conn, node_id) if b.node_id not in closing)
+    if blockers:
         raise PrerequisitesIncomplete(node_id, blockers)
+
+
+def _done_reason(conn: sqlite3.Connection, node: MikadoNode) -> tuple[str, str]:
+    """Say whether a done node already satisfies the nodes that depend on it."""
+    accepted = fetchone(
+        conn, f"SELECT 1 FROM nodes n WHERE n.id = ? AND {satisfied('n')}", (node.id,)
+    )
+    if accepted is not None:
+        return "done and accepted", "milknado graph explain"
+    if fetchone(conn, "SELECT 1 FROM edges WHERE child_id = ? LIMIT 1", (node.id,)) is None:
+        return "done; nothing depends on it", "milknado graph explain"
+    return _acceptance_state(conn, node.id, node.run_id)
 
 
 def _own_reason(conn: sqlite3.Connection, node: MikadoNode) -> tuple[str, str] | None:
@@ -65,7 +101,7 @@ def _own_reason(conn: sqlite3.Connection, node: MikadoNode) -> tuple[str, str] |
     if node.archived_at is not None:
         return "archived", f"milknado graph unarchive {node.id}"
     if node.status is NodeStatus.DONE:
-        return "already done", "milknado graph explain"
+        return _done_reason(conn, node)
     if node.status is NodeStatus.RUNNING:
         return f"already running as {node.run_id or 'an unnamed run'}", explain
     admission = _goal_review.goal_admission(conn, node.id)
@@ -104,9 +140,10 @@ def _explain(
         conn, "SELECT parent_id FROM edges WHERE child_id = ? ORDER BY parent_id", (node.id,)
     )
     unblocks = tuple(cast(int, row[0]) for row in dependents)
-    status = node.status.value
+    title, status = node.description, node.status.value
+    review = latest_review(conn, node.id)
     return NodeReadiness(
-        node.id, node.description, status, ready, reason, command, blockers, unblocks
+        node.id, title, status, ready, reason, command, blockers, unblocks, review
     )
 
 

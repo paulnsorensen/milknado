@@ -23,3 +23,9 @@ CREATE_LIVE_WORKER_INDEX = (
     "CREATE INDEX IF NOT EXISTS idx_run_workers_live_node "
     + "ON run_workers(node_id) WHERE ended_at IS NULL"
 )
+
+MIGRATIONS = (
+    (63, CREATE_NODE_OUTCOME_INDEX),
+    (64, CREATE_RUN_ATTEMPT_INDEX),
+    (65, CREATE_LIVE_WORKER_INDEX),
+)

@@ -29,11 +29,6 @@ class RunVerifier:
         state = self._scheduler.view()
         if state.failure_triggered or state.active:
             return
-        root = self._graph.get_root()
-        if root is None:
-            return
-        if not any(node.id != root.id for node in self._graph.get_all_nodes()):
-            return
         _ = self._graph.complete_root()
 
     def maybe_verify_spec(
@@ -50,7 +45,7 @@ class RunVerifier:
             for node in self._graph.get_all_nodes()
             if node.id != root.id
         )
-        if not non_root_all_done:
+        if not non_root_all_done or self._graph.explain_readiness(root.id)[0].blockers:
             return None
         result = self._loop.verify_spec(spec_text, str(self._graph))
         outcome = VerifyOutcome(done=result.outcome == "done", goal_delta=result.goal_delta)
