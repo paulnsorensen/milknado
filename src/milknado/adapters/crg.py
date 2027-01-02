@@ -116,12 +116,6 @@ class CrgAdapter:
                 f"code-review-graph {command!r} failed (exit {exc.returncode}): {stderr}"
             ) from exc
 
-    def build_graph(self, project_root: Path) -> None:
-        self._root = project_root.resolve()
-        self._store = None
-        _ = self._run_crg("build")
-        _ = self._get_store()
-
     def ensure_graph(self, project_root: Path) -> None:
         self._root = project_root.resolve()
         self._store = None

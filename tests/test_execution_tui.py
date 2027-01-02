@@ -4,7 +4,6 @@ import asyncio
 import signal
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 from threading import Event, Thread
 from typing import ClassVar, Protocol, cast
 from xml.etree import ElementTree
@@ -1064,7 +1063,6 @@ async def test_execution_worker_forwards_options_and_returns_result(
         feature_branch="feature",
         strict=True,
         spec_text="spec",
-        spec_path=Path("spec.md"),
     )
     exits: list[object] = []
     monkeypatch.setattr(app, "exit", exits.append)
@@ -1079,7 +1077,6 @@ async def test_execution_worker_forwards_options_and_returns_result(
             "strict": True,
             "spec_text": "spec",
             "allow_protected": False,
-            "spec_path": Path("spec.md"),
         }
     ]
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Protocol, TypeVar, cast
 
 from textual import work
@@ -23,7 +22,6 @@ class _ExecutionAppLike(Protocol):
     strict: bool
     allow_protected: bool
     spec_text: str | None
-    spec_path: Path | None
 
     def call_from_thread(
         self, callback: Callable[..., object], *args: object, **kwargs: object
@@ -47,7 +45,6 @@ class ExecutionCommandsMixin:
             strict=app.strict,
             allow_protected=app.allow_protected,
             spec_text=app.spec_text,
-            spec_path=app.spec_path,
         )
         _ = app.call_from_thread(app.exit, result)
 

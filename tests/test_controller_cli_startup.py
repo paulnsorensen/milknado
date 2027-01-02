@@ -41,7 +41,6 @@ def test_interactive_run_without_secret_enters_tui_after_controller_creation(
     with (
         patch("milknado.adapters.LoopAdapter"),
         patch("milknado.adapters.GitAdapter") as git,
-        patch("milknado.adapters.CrgAdapter"),
     ):
         git.return_value.current_branch.return_value = "feature-x"  # pyright: ignore[reportAny]
         result = runner.invoke(app, ["run", "--project-root", str(project_root)])

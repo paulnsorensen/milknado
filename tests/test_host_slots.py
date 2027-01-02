@@ -39,7 +39,7 @@ from milknado.mcp.loop import milknado_run_loop_start
 from milknado.mcp.run import milknado_run_inline, milknado_run_inline_start
 from milknado.mcp.todo_mutate import milknado_todo_add
 from milknado.project import load_project_config
-from tests.test_execution import FakeCrg, FakeGit, FakeLoop
+from tests.test_execution import FakeGit, FakeLoop
 
 pytestmark = [
     pytest.mark.real_process,
@@ -193,7 +193,7 @@ def _executor(root: Path, limit: int) -> tuple[Executor, MikadoGraph, FakeLoop, 
     root.mkdir(parents=True, exist_ok=True)
     graph = MikadoGraph(root / "graph.db")
     loop = FakeLoop(id_prefix=f"run-{root.name}")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     executor.use_host_capacity(FlockSlotPool(limit))
     config = ExecutionConfig(
         execution_agent="claude",

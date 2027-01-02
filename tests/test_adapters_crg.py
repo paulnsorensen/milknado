@@ -135,9 +135,8 @@ def test_constructor_resolves_relative_root(
     )
 
 
-@pytest.mark.parametrize("method", ["build_graph", "ensure_graph"])
 def test_root_reassignment_resolves_relative_root(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, method: str
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -148,10 +147,7 @@ def test_root_reassignment_resolves_relative_root(
         patch("milknado.adapters.crg.subprocess.run") as mock_run,
     ):
         adapter = CrgAdapter(tmp_path)
-        if method == "build_graph":
-            adapter.build_graph(Path("repo"))
-        else:
-            adapter.ensure_graph(Path("repo"))
+        adapter.ensure_graph(Path("repo"))
 
     mock_run.assert_called_once_with(
         ["code-review-graph", "build", "--repo", str(repo)],

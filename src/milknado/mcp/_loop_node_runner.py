@@ -168,7 +168,7 @@ def _parse_args(argv: list[str] | None) -> _RunnerArgs:
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
 
-    from milknado.adapters import CrgAdapter, FlockSlotPool, GitAdapter, LoopAdapter
+    from milknado.adapters import FlockSlotPool, GitAdapter, LoopAdapter
     from milknado.app.project import open_graph
     from milknado.app.worker_recovery import reconcile_loop_workers
     from milknado.domains.common import resolve_flavor_profile
@@ -196,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         intent = ShutdownIntent()
         loop = LoopAdapter(graph=graph)
         loop.bind_shutdown_intent(lambda: intent.requested)
-        executor = Executor(graph=graph, git=git, loop=loop, crg=CrgAdapter(root))
+        executor = Executor(graph=graph, git=git, loop=loop)
         executor.use_host_capacity(FlockSlotPool(cfg.host_worker_limit))
         exec_config = ExecutionConfig(
             execution_agent=profile.execution_agent,

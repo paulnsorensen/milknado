@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, cast
 
 from textual import on, work
@@ -88,7 +87,6 @@ class ExecutionApp(ExecutionCommandsMixin, ExecutionSnapshotApp):
         feature_branch: str | None = None,
         strict: bool = False,
         spec_text: str | None = None,
-        spec_path: Path | None = None,
         allow_protected: bool = False,
         shutdown_intent: ShutdownIntent | None = None,
     ) -> None:
@@ -99,7 +97,6 @@ class ExecutionApp(ExecutionCommandsMixin, ExecutionSnapshotApp):
         self.feature_branch: str | None = feature_branch
         self.strict: bool = strict
         self.spec_text: str | None = spec_text
-        self.spec_path: Path | None = spec_path
         self.allow_protected: bool = allow_protected
         self._shutdown_intent: ShutdownIntent | None = shutdown_intent
         self._quit_started: bool = False
@@ -252,7 +249,6 @@ def run_execution_tui(
     feature_branch: str,
     strict: bool = False,
     spec_text: str | None = None,
-    spec_path: Path | None = None,
     allow_protected: bool = False,
 ) -> RunLoopResult | None:
     """Run the controller-backed Textual adapter and return its terminal result."""
@@ -262,7 +258,6 @@ def run_execution_tui(
         feature_branch=feature_branch,
         strict=strict,
         spec_text=spec_text,
-        spec_path=spec_path,
         allow_protected=allow_protected,
         shutdown_intent=intent,
     )

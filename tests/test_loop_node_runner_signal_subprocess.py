@@ -96,7 +96,6 @@ project.open_graph = lambda root: (Graph(), cfg)
 recovery.reconcile_loop_workers = lambda graph: None
 common.resolve_flavor_profile = lambda cfg, flavor: profile
 adapters.GitAdapter = lambda root: object()
-adapters.CrgAdapter = lambda root: object()
 adapters.FlockSlotPool = lambda limit: object()
 adapters.LoopAdapter = Loop
 execution.ExecutionConfig = lambda **kwargs: object()

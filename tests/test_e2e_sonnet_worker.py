@@ -68,36 +68,6 @@ def _allow_real_claude(
 # ---------------------------------------------------------------------------
 
 
-class _StubCrg:
-    def ensure_graph(self, project_root: Path) -> None:
-        _ = project_root
-
-    def get_impact_radius(self, files: list[str]) -> dict[str, object]:
-        _ = files
-        return {}
-
-    def get_architecture_overview(self) -> dict[str, object]:
-        return {}
-
-    def list_communities(
-        self, sort_by: str = "size", min_size: int = 0
-    ) -> list[dict[str, object]]:
-        _ = (sort_by, min_size)
-        return []
-
-    def list_flows(self, sort_by: str = "criticality", limit: int = 50) -> list[dict[str, object]]:
-        _ = (sort_by, limit)
-        return []
-
-    def get_bridge_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-    def get_hub_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -161,7 +131,6 @@ def test_sonnet_worker_leaf_to_done(tmp_path: Path) -> None:
             graph=graph,
             git=GitAdapter(repo),
             loop=loop,
-            crg=_StubCrg(),
         )
 
         outcome = RunLoop(executor=executor, graph=graph, loop=loop).run_node(

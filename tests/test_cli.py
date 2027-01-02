@@ -80,30 +80,25 @@ def mock_adapters():
     with (
         patch("milknado.adapters.LoopAdapter") as loop,
         patch("milknado.adapters.GitAdapter") as git,
-        patch("milknado.adapters.CrgAdapter") as crg,
     ):
-        crg.return_value.get_impact_radius.return_value = {}  # pyright: ignore[reportAny]
         git.return_value.branch_exists.return_value = False  # pyright: ignore[reportAny]
-        yield loop, git, crg
+        yield loop, git
 
 
 class TestInit:
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_creates_config_and_db(self, _mock_crg: MagicMock, project_dir: Path) -> None:
+    def test_creates_config_and_db(self, project_dir: Path) -> None:
         result = runner.invoke(app, ["init", str(project_dir)])
         assert result.exit_code == 0
         assert (project_dir / "milknado.toml").exists()
         assert (project_dir / ".milknado" / "milknado.db").exists()
 
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_idempotent(self, _mock_crg: MagicMock, project_dir: Path) -> None:
+    def test_idempotent(self, project_dir: Path) -> None:
         _ = runner.invoke(app, ["init", str(project_dir)])
         result = runner.invoke(app, ["init", str(project_dir)])
         assert result.exit_code == 0
         assert "already exists" in result.output
 
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_config_has_defaults(self, _mock_crg: MagicMock, project_dir: Path) -> None:
+    def test_config_has_defaults(self, project_dir: Path) -> None:
         _ = runner.invoke(app, ["init", str(project_dir)])
         content = (project_dir / "milknado.toml").read_text()
         assert "agent_family" in content
@@ -112,8 +107,7 @@ class TestInit:
         assert "concurrency_limit" in content
         # No project type detected in empty dir → quality_gates not written (fail-closed)
 
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_init_detects_python_project_gates(self, _mock_crg: MagicMock, tmp_path: Path) -> None:
+    def test_init_detects_python_project_gates(self, tmp_path: Path) -> None:
         """init writes quality_gates when pyproject.toml is present."""
         _ = (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
         result = runner.invoke(app, ["init", str(tmp_path)])
@@ -122,72 +116,19 @@ class TestInit:
         assert "quality_gates" in content
         assert "uv run pytest" in content
 
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_init_no_detection_prints_fail_closed_notice(
-        self, _mock_crg: MagicMock, project_dir: Path
-    ) -> None:
+    def test_init_no_detection_prints_fail_closed_notice(self, project_dir: Path) -> None:
         """Empty dir → no gates detected → output warns about fail-closed."""
         result = runner.invoke(app, ["init", str(project_dir)])
         assert result.exit_code == 0
         assert "quality_gates" in result.output
 
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_calls_ensure_graph(self, mock_crg_cls: MagicMock, project_dir: Path) -> None:
-        result = runner.invoke(app, ["init", str(project_dir)])
-        assert result.exit_code == 0
-        mock_crg_cls.return_value.ensure_graph.assert_called_once_with(project_dir)  # pyright: ignore[reportAny]
-        assert "Code-review-graph ready" in result.output
-
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_init_crg_build_failure_exits(
-        self, mock_crg_cls: MagicMock, project_dir: Path
+    def test_init_needs_no_code_intelligence_tool(
+        self, project_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        mock_crg_cls.return_value.ensure_graph.side_effect = subprocess.CalledProcessError(  # pyright: ignore[reportAny]
-            returncode=2, cmd="crg", stderr="boom"
-        )
+        monkeypatch.setenv("PATH", str(tmp_path / "no-tools"))
         result = runner.invoke(app, ["init", str(project_dir)])
-        assert result.exit_code == 1
-        assert "CRG build failed (exit 2)" in result.output
-        assert "boom" in result.output
-
-
-class TestIndex:
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_index_rebuilds(self, mock_crg_cls: MagicMock, project_dir: Path) -> None:
-        _ = runner.invoke(app, ["init", str(project_dir)])
-        result = runner.invoke(app, ["index", str(project_dir)])
-        assert result.exit_code == 0
-        assert "Code-review-graph rebuilt." in result.output
-        mock_crg_cls.return_value.build_graph.assert_called_once_with(project_dir)  # pyright: ignore[reportAny]
-
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_index_crg_build_failure_exits(
-        self, mock_crg_cls: MagicMock, project_dir: Path
-    ) -> None:
-        _ = runner.invoke(app, ["init", str(project_dir)])
-        mock_crg_cls.return_value.build_graph.side_effect = subprocess.CalledProcessError(  # pyright: ignore[reportAny]
-            returncode=3, cmd="crg", stderr="index boom"
-        )
-        result = runner.invoke(app, ["index", str(project_dir)])
-        assert result.exit_code == 1
-        assert "CRG build failed (exit 3)" in result.output
-        assert "index boom" in result.output
-
-
-class TestCrgCommand:
-    def test_crg_no_index_exits(self, project_dir: Path) -> None:
-        result = runner.invoke(app, ["crg", str(project_dir)])
-        assert result.exit_code == 1
-        assert "No CRG index" in result.output
-
-    @patch("milknado.adapters.crg.CrgAdapter")
-    def test_crg_prints_overview(self, mock_crg_cls: MagicMock, project_dir: Path) -> None:
-        (project_dir / ".code-review-graph").mkdir(parents=True)
-        _ = (project_dir / ".code-review-graph" / "graph.db").write_text("", encoding="utf-8")
-        mock_crg_cls.return_value.get_architecture_overview.return_value = {"hubs": ["a"]}  # pyright: ignore[reportAny]
-        result = runner.invoke(app, ["crg", str(project_dir)])
-        assert result.exit_code == 0
-        assert '"hubs"' in result.output
+        assert result.exit_code == 0, result.output
+        assert (project_dir / ".milknado" / "milknado.db").exists()
 
 
 class TestStatus:
@@ -1297,10 +1238,8 @@ class TestToolsInstall:
 class TestInitWithInstallRustTools:
     @patch("milknado.cli.tools.install_missing_rust_tools")
     @patch("milknado.cli.tools.get_required_tool_status")
-    @patch("milknado.adapters.crg.CrgAdapter")
     def test_flag_triggers_install_on_success(
         self,
-        _mock_crg: MagicMock,
         mock_status: MagicMock,
         mock_install: MagicMock,
         project_dir: Path,
@@ -1316,10 +1255,8 @@ class TestInitWithInstallRustTools:
         mock_install.assert_called_once()
 
     @patch("milknado.cli.tools.install_missing_rust_tools")
-    @patch("milknado.adapters.crg.CrgAdapter")
     def test_flag_exits_nonzero_on_install_failure(
         self,
-        _mock_crg: MagicMock,
         mock_install: MagicMock,
         project_dir: Path,
     ) -> None:
@@ -1330,10 +1267,8 @@ class TestInitWithInstallRustTools:
 
 
 class TestAgentsCheck:
-    @patch("milknado.adapters.crg.CrgAdapter")
     def test_agents_check_prints_agent_fields(
         self,
-        _mock_crg: MagicMock,
         project_dir: Path,
     ) -> None:
         _ = runner.invoke(app, ["init", str(project_dir)])
@@ -1351,12 +1286,12 @@ class TestAgentsCheck:
 class TestRunCommand:
     def test_no_nodes_ready(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         # The protected-branch guard now runs before the no-nodes check, so the
         # branch must resolve to a valid, non-protected name for this path.
-        _mock_loop_cls, mock_git_cls, _mock_crg_cls = mock_adapters
+        _mock_loop_cls, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "feature-x"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         result = runner.invoke(
@@ -1368,13 +1303,13 @@ class TestRunCommand:
 
     def test_no_nodes_ready_all_done(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        _mock_loop_cls, mock_git_cls, _mock_crg_cls = mock_adapters
+        _mock_loop_cls, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "feature-x"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
@@ -1393,7 +1328,7 @@ class TestRunCommand:
 
     def test_dispatches_ready_nodes(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -1401,7 +1336,7 @@ class TestRunCommand:
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, _mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, _mock_git_cls = mock_adapters
         _ = (project_dir / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
         _ = runner.invoke(app, ["init", str(project_dir)])
         _disable_review_for_test(project_dir)
@@ -1423,7 +1358,7 @@ class TestRunCommand:
 
     def test_controller_storage_error_is_cli_failure(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -1431,7 +1366,7 @@ class TestRunCommand:
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        _mock_loop_cls, mock_git_cls, _mock_crg_cls = mock_adapters
+        _mock_loop_cls, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "feature-x"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         _disable_review_for_test(project_dir)
@@ -1451,13 +1386,13 @@ class TestRunCommand:
 
     def test_dispatches_multiple_parallel_leaves(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, _mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, _mock_git_cls = mock_adapters
         _ = (project_dir / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
         _ = runner.invoke(app, ["init", str(project_dir)])
         _disable_review_for_test(project_dir)
@@ -1479,13 +1414,13 @@ class TestRunCommand:
 
     def test_skips_conflicting_nodes(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, _mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, _mock_git_cls = mock_adapters
         _ = (project_dir / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
         _ = runner.invoke(app, ["init", str(project_dir)])
         _disable_review_for_test(project_dir)
@@ -1509,7 +1444,7 @@ class TestRunCommand:
 
     def test_strict_flag_maps_strict_exit_to_exit_1(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """US-102.1 — a strict-drain result must map to CLI exit code 1.
@@ -1522,7 +1457,7 @@ class TestRunCommand:
         from milknado.domains.execution.run_loop import RunLoopResult
         from milknado.domains.graph import MikadoGraph
 
-        _, mock_git_cls, _ = mock_adapters
+        _, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "feature-x"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
@@ -1550,7 +1485,7 @@ class TestRunCommand:
 
     def test_non_strict_failure_does_not_exit_1(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """--strict is opt-in: a mid-run failure without the flag still exits 0.
@@ -1562,7 +1497,7 @@ class TestRunCommand:
         from milknado.domains.execution.run_loop import RunLoopResult
         from milknado.domains.graph import MikadoGraph
 
-        _, mock_git_cls, _ = mock_adapters
+        _, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "feature-x"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
@@ -1590,14 +1525,14 @@ class TestRunCommand:
 
     def test_protected_branch_exits_2_without_dispatch(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """US-102.2 — running on a protected branch exits 2 with no side effects."""
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "main"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
@@ -1619,7 +1554,7 @@ class TestRunCommand:
 
     def test_allow_protected_bypasses_guard_on_protected_branch(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """US-102.2 — --allow-protected is the explicit opt-in past the guard."""
@@ -1627,7 +1562,7 @@ class TestRunCommand:
         from milknado.domains.execution.run_loop import RunLoopResult
         from milknado.domains.graph import MikadoGraph
 
-        _, mock_git_cls, _ = mock_adapters
+        _, mock_git_cls = mock_adapters
         mock_git_cls.return_value.current_branch.return_value = "main"  # pyright: ignore[reportAny]
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
@@ -1662,7 +1597,7 @@ class TestRunRunnabilityGate:
 
     def test_run_refuses_when_root_goal_has_pending_zero_child_subgoal(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """Exit 1 + errors printed when a root GOAL subtree contains a PENDING
@@ -1693,14 +1628,14 @@ class TestRunRunnabilityGate:
 
     def test_run_proceeds_when_all_leaves_are_tasks(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """run proceeds (no runnability error) when root GOAL has all leaf tasks."""
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, _mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, _mock_git_cls = mock_adapters
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
         graph = MikadoGraph(config.db_path)
@@ -1723,12 +1658,12 @@ class TestRunRunnabilityGate:
     def test_run_returns_when_interactive_tui_exits_without_result(
         self,
         project_dir: Path,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
     ) -> None:
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        _mock_loop, mock_git, _mock_crg = mock_adapters
+        _mock_loop, mock_git = mock_adapters
         mock_git.return_value.current_branch.return_value = "feature/tui"  # pyright: ignore[reportAny]
 
         _ = runner.invoke(app, ["init", str(project_dir)])
@@ -1771,14 +1706,14 @@ class TestRunRunnabilityGate:
 
     def test_run_bare_task_root_graph_skips_validation(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """Bare TASK-root graphs (no GOAL at root) run without runnability validation."""
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, _mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, _mock_git_cls = mock_adapters
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
         graph = MikadoGraph(config.db_path)
@@ -1801,14 +1736,14 @@ class TestRunRunnabilityGate:
 
     def test_run_prints_warnings_but_does_not_block(
         self,
-        mock_adapters: tuple[MagicMock, MagicMock, MagicMock],
+        mock_adapters: tuple[MagicMock, MagicMock],
         project_dir: Path,
     ) -> None:
         """implement-task without file hints emits a warning but run proceeds."""
         from milknado.domains.common import default_config
         from milknado.domains.graph import MikadoGraph
 
-        mock_loop_cls, _mock_git_cls, _mock_crg_cls = mock_adapters
+        mock_loop_cls, _mock_git_cls = mock_adapters
         _ = runner.invoke(app, ["init", str(project_dir)])
         config = default_config(project_dir)
         graph = MikadoGraph(config.db_path)

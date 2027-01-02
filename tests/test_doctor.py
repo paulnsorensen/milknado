@@ -11,7 +11,6 @@ runner = CliRunner()
 
 _CLI_VERSION_OUTPUTS = {
     "git": "git version 2.40.0",
-    "code-review-graph": "code-review-graph 0.5.0",
 }
 
 
@@ -59,7 +58,7 @@ class TestDoctorHappyPath:
         result = runner.invoke(app, ["doctor", str(tmp_path)])
 
         assert "git version 2.40.0" in result.output
-        assert "code-review-graph 0.5.0" in result.output
+        assert "code-review-graph" not in result.output
 
     @patch("milknado.domains.common.doctor.pkg_version", side_effect=_fake_pkg_version)
     @patch("milknado.domains.common.doctor.subprocess.run", side_effect=_fake_run)
