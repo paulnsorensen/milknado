@@ -270,8 +270,9 @@ which is correct across processes where an in-process mutex would not be.
   diamonds) so a mid-delete failure rolls back rather than half-removing.
   `_delete_one` manually deletes dependent `edges`/`file_ownership` rows and
   nulls dangling `parent_id` references because the FKs lack cascade.
-- **`reparent`** — assumes the **single-parent tree model**: replaces all
-  incoming edges, rejects self/descendant parents (cycle).
+- **`reparent`** — replaces only the structural edge from the old `parent_id`;
+  other dependents keep their prerequisite edges. Rejects self/descendant
+  parents (cycle).
 
 ## Invariants
 
@@ -288,8 +289,8 @@ which is correct across processes where an in-process mutex would not be.
   since `PENDING → DONE` is not a legal direct move).
 - **`parent_id` column vs `edges`** — `add_node` writes both: the denormalized
   `parent_id` for fast upward walks and the canonical `edges` row. `reparent`
-  keeps them in sync. Multi-parent wiring via raw `add_edge` is possible but
-  `reparent` collapses a node to a single parent.
+  keeps them in sync. Other incoming edges are explicit prerequisites of other
+  dependents (`NodeSpec.prereqs`, `add_edge`), and `reparent` leaves them intact.
 - **Display roots** — `project_graph` selects nodes whose `parent_id` is absent from the snapshot node map, including `None` and missing parents. It preserves snapshot node order. Display roots therefore differ from domain roots based on incoming edges; `snapshot.root_ids` does not drive this projection.[^display-roots]
 
 [^display-roots]: `src/milknado/app/graph_view.py:52-72`; `src/milknado/app/graph_panels.py:78-86`.

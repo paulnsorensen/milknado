@@ -343,10 +343,15 @@ def reparent(conn: sqlite3.Connection, node_id: int, new_parent_id: int | None) 
                 raise ValueError(
                     f"re-parenting {node_id} under {new_parent_id} would create a cycle"
                 )
-        _ = conn.execute("DELETE FROM edges WHERE child_id = ?", (node_id,))
+        _ = conn.execute(
+            "DELETE FROM edges WHERE child_id = ? "
+            + "AND parent_id = (SELECT parent_id FROM nodes WHERE id = ?)",
+            (node_id, node_id),
+        )
         if new_parent_id is not None:
+            # The new parent can already depend on this node through a prerequisite edge.
             _ = conn.execute(
-                "INSERT INTO edges (parent_id, child_id) VALUES (?, ?)",
+                "INSERT OR IGNORE INTO edges (parent_id, child_id) VALUES (?, ?)",
                 (new_parent_id, node_id),
             )
         _ = conn.execute("UPDATE nodes SET parent_id = ? WHERE id = ?", (new_parent_id, node_id))
