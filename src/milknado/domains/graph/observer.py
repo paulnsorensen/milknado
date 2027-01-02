@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, cast
 
@@ -13,6 +14,8 @@ import milknado.domains.graph._dispatch_readiness as _dispatch_readiness
 import milknado.domains.graph._goal_review as _goal_review
 from milknado.domains.common.session import SessionView
 from milknado.domains.graph._command_records import utc_iso
+from milknado.domains.graph._goal_outline import build_goal_outline
+from milknado.domains.graph._goal_page import render_goal_page
 from milknado.domains.graph._run_persistence import RUN_TOTALS_SQL, run_row_to_dict
 from milknado.domains.graph._session_persistence import view_session
 from milknado.domains.graph.goal_review import GoalReviewRecord
@@ -58,6 +61,14 @@ class ObserverSnapshot:
     node: NodeDetailResponse | None = None
     graph_revision: int | None = None
     pending_goal_reviews: tuple[GoalReviewRecord, ...] = ()
+    ready_node_ids: tuple[int, ...] = ()
+
+    def render_page(self, taken_at: datetime) -> str:
+        """Render the observed graph as one self-contained HTML document."""
+        if self.graph is None:
+            raise ValueError("the observer snapshot holds no graph")
+        outline = build_goal_outline(self.graph, self.ready_node_ids, self.pending_goal_reviews)
+        return render_goal_page(outline, taken_at)
 
 
 def _pending_guidance(conn: sqlite3.Connection, run_id: str) -> tuple[str, ...]:
@@ -206,6 +217,7 @@ def read_observer_snapshot_connection(  # noqa: PLR0913 - observer and detail fe
             node=node,
             graph_revision=revision,
             pending_goal_reviews=_goal_review.pending_goal_reviews(conn),
+            ready_node_ids=tuple(_dispatch_readiness.ready_node_ids(conn)),
         )
     finally:
         conn.rollback()

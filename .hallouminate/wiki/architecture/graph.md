@@ -211,6 +211,14 @@ These modules take the shared SQLite connection and keep the facade within its e
   call recorded for `_RUN_STATUS_RUNNING` above: the two maps coincide only
   because both render the shared `NodeStatus` vocabulary, so keep them aligned
   by intent, not by collapsing them into one import.
+- **`_goal_outline.py`, `_goal_page.py`** — prototype HTML page of the live graph for
+  `milknado graph html`. `_goal_outline` derives the `parent_id` tree and the reason each
+  node is not ready. `_goal_page` renders one self-contained document for an inline host
+  frame, capped at 300 nodes and below 512,000 characters. The CLI reaches it through
+  `ObserverSnapshot.render_page`, so the crust gains no export and the M09 depth cap holds.
+  Readiness comes from `ObserverSnapshot.ready_node_ids` (`READY_NODE_PREDICATE`). Do not
+  derive it from `GraphSnapshot`: that snapshot omits archived nodes, so a goal whose
+  children are all archived looks undecomposed although SQL reports it ready.
 
 ## Status state machine (`_transitions.py`)
 

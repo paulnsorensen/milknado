@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import getpass
+import sqlite3
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -28,8 +30,10 @@ from milknado.domains.graph import (
     ControllerAuthorizationError,
     GoalReviewDecision,
     GoalReviewDecisionRequest,
+    read_observer_snapshot,
     render_dot,
 )
+from milknado.project import load_project_config
 
 edge_app = typer.Typer(name="edge", help="Direct edge operations on the Mikado graph")
 graph_app = typer.Typer(name="graph", help="Archive lifecycle operations on the Mikado graph")
@@ -182,4 +186,23 @@ def export(
         _emit(content, out)
     except OSError as exc:
         console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from None
+
+
+@graph_app.command("html")
+def export_html(
+    output: Annotated[
+        Path | None, typer_option("--output", help="Write the page to this path")
+    ] = None,
+    project_root: Annotated[
+        Path, typer_option("--project-root", help="Project root directory")
+    ] = DEFAULT_PROJECT_ROOT,
+) -> None:
+    """Render the live graph as one self-contained HTML page (read-only prototype)."""
+    db_path = load_project_config(project_root.resolve()).db_path
+    try:
+        observed = read_observer_snapshot(db_path, limit=0)
+        _emit(observed.render_page(datetime.now(UTC)), output)
+    except (OSError, sqlite3.Error) as exc:
+        typer.echo(f"Cannot render the graph from {db_path}: {exc}", err=True)
         raise typer.Exit(code=1) from None
