@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import UTC, datetime
 from typing import cast
 
 import milknado.domains.graph._goal_review as _goal_review
@@ -11,6 +12,7 @@ from milknado.domains.common import MikadoNode, NodeKind, NodeStatus
 from milknado.domains.common.errors import PrerequisitesIncomplete
 from milknado.domains.common.readiness import Blocker, NodeReadiness
 from milknado.domains.graph._dispatch_readiness import ready_node_ids
+from milknado.domains.graph._node_claims import claim_of_run
 from milknado.domains.graph._node_reviews import latest_review
 from milknado.domains.graph._prerequisite_sql import has_open_prerequisite, satisfied
 from milknado.domains.graph._sqlite_rows import fetchall, fetchone
@@ -95,15 +97,24 @@ def _done_reason(conn: sqlite3.Connection, node: MikadoNode) -> tuple[str, str]:
     return _acceptance_state(conn, node.id, node.run_id)
 
 
+def _running_reason(conn: sqlite3.Connection, node: MikadoNode) -> tuple[str, str]:
+    """Name the holder of a running node, and the command that frees an expired lease."""
+    explain = f"milknado graph explain {node.id}"
+    claim = claim_of_run(conn, node.run_id)
+    if claim is None:
+        return f"already running as {node.run_id or 'an unnamed run'}", explain
+    now = datetime.now(UTC)
+    return claim.describe(now), claim.reclaim if claim.expired(now) else explain
+
+
 def _own_reason(conn: sqlite3.Connection, node: MikadoNode) -> tuple[str, str] | None:
     """Return why the node's own state keeps it from being ready, and the next command."""
-    explain = f"milknado graph explain {node.id}"
     if node.archived_at is not None:
         return "archived", f"milknado graph unarchive {node.id}"
     if node.status is NodeStatus.DONE:
         return _done_reason(conn, node)
     if node.status is NodeStatus.RUNNING:
-        return f"already running as {node.run_id or 'an unnamed run'}", explain
+        return _running_reason(conn, node)
     admission = _goal_review.goal_admission(conn, node.id)
     if not admission.allowed:
         review = admission.review_id

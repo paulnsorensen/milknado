@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import UTC, datetime
 
+from milknado.domains.common.claims import LeaseRequest, NodeClaim
 from milknado.domains.common.readiness import AttemptReview
-from milknado.domains.graph import _acceptance
+from milknado.domains.graph import _acceptance, _leases
 from milknado.domains.graph._analytics_facade import synchronized
 from milknado.domains.graph._pipeline import StatusPipeline
 
@@ -14,10 +16,27 @@ __all__ = ["_AttemptFacade"]
 
 class _AttemptFacade:
     _pipeline: StatusPipeline = StatusPipeline(())
+    _concurrency_limit: int = 4
 
     @property
     def _conn(self) -> sqlite3.Connection:  # pragma: no cover
         raise NotImplementedError
+
+    @synchronized
+    def claim_leased(
+        self, node_id: int, run_id: str, lease: LeaseRequest, *, now: datetime | None = None
+    ) -> NodeClaim:
+        """Claim a node for a named owner; the same request key returns the same attempt.
+
+        The claim takes no goal-wide fence, so other owners can claim sibling nodes.
+        """
+        new = NodeClaim(run_id, node_id, lease, now or datetime.now(UTC))
+        return _leases.claim(self._pipeline, self._conn, new, self._concurrency_limit)
+
+    @synchronized
+    def reclaim_expired(self, run_id: str, *, now: datetime | None = None) -> NodeClaim:
+        """Free the node of one named attempt whose lease expired."""
+        return _leases.reclaim(self._pipeline, self._conn, run_id, now or datetime.now(UTC))
 
     @synchronized
     def rejection_findings(self, node_id: int) -> str | None:

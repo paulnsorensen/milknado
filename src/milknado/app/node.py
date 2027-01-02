@@ -32,10 +32,13 @@ from milknado.domains.graph import CLAIM_ROLE
 
 if TYPE_CHECKING:
     from milknado.domains.common import FlavorOverride, MikadoNode, MilknadoConfig
+    from milknado.domains.common.claims import LeaseRequest, NodeClaim
     from milknado.domains.graph import MikadoGraph
 
 __all__ = [
     "GOAL_OWNER_ENV_VAR",
+    "_claim_run",
+    "_held_checkout",
     "_provision_claim_run",
     "_release_failed_claim",
     "_resolve_model",
@@ -138,6 +141,24 @@ def _provision_claim_run(
             raise RuntimeError(f"startup terminal node write lost its fence for node {node.id}")
         raise
     return wt_path, branch
+
+
+def _claim_run(
+    graph: MikadoGraph, node_id: int, run_id: str, lease: LeaseRequest | None
+) -> NodeClaim | None:
+    """Claim for a named owner on a lease, or for this process when nobody is named."""
+    if lease is not None:
+        return graph.claim_leased(node_id, run_id, lease)
+    graph.claim_node_for_dispatch(node_id, run_id, now=now_iso())
+    return None
+
+
+def _held_checkout(graph: MikadoGraph, node_id: int) -> tuple[Path | None, str | None]:
+    """Return the checkout that the node's attempt already has."""
+    node = graph.get_node(node_id)
+    if node is None or node.worktree_path is None:
+        return None, None
+    return Path(node.worktree_path), node.branch_name
 
 
 def _release_failed_claim(

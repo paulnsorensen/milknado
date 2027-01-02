@@ -291,8 +291,8 @@ class MikadoGraph(_AnalyticsFacade, _AttemptFacade, _EdgeFacade, _GoalReviewFaca
         return _mutations.unarchive_subtree(self._conn, node_id)
 
     @synchronized
-    def set_todo_status(self, node_id: int, target: NodeStatus) -> bool:
-        return _status.set_todo_status(self._pipeline, self._conn, node_id, target)
+    def set_todo_status(self, node_id: int, target: NodeStatus, run_id: str = "") -> bool:
+        return _status.set_todo_status(self._pipeline, self._conn, node_id, target, run_id)
 
     @synchronized
     def set_subtree_status(self, root_id: int, target: NodeStatus) -> int:

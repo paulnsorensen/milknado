@@ -32,6 +32,8 @@ from pathlib import Path
 
 from milknado.app.node import (
     GOAL_OWNER_ENV_VAR,
+    _claim_run,
+    _held_checkout,
     _provision_claim_run,
     _release_failed_claim,
     _resolve_model,
@@ -39,6 +41,7 @@ from milknado.app.node import (
     _resolve_owner,
 )
 from milknado.domains.common import NodeKind, resolve_flavor_profile
+from milknado.domains.common.claims import DEFAULT_LEASE_SECONDS, LeaseRequest
 from milknado.domains.dispatch import (
     RUN_ID_RE,
     WorkerOrientation,
@@ -111,8 +114,13 @@ def milknado_goal_release(goal_id: int, owner: str = "", project_root: str = "")
 
 
 @mcp.tool()
-def milknado_todo_claim(
-    node_id: int, worktree: bool | None = None, project_root: str = ""
+def milknado_todo_claim(  # noqa: PLR0913
+    node_id: int,
+    worktree: bool | None = None,
+    project_root: str = "",
+    owner: str = "",
+    request_key: str = "",
+    lease_seconds: int = DEFAULT_LEASE_SECONDS,
 ) -> Response:
     """Claim a task node for harness-session execution; spawn nothing.
 
@@ -127,7 +135,12 @@ def milknado_todo_claim(
     node in the current checkout. Returns the structured config for the node:
     brief, flavor, model, tools, worktree_path, max_iterations. NO process is
     spawned — the harness session is the driver.
+
+    With `owner` (your opaque identity) and `request_key`, the claim is a lease of
+    `lease_seconds`. Repeat the call with the same key to renew it: you get the same
+    attempt. After expiry the claim stays until `milknado graph reclaim <run_id>`.
     """
+    lease = LeaseRequest(owner, request_key, lease_seconds) if owner or request_key else None
     root = resolve_project_root(project_root or None)
     graph, cfg = open_graph(root)
     try:
@@ -143,9 +156,14 @@ def milknado_todo_claim(
 
         profile = resolve_flavor_profile(cfg, node.flavor)
 
-        graph.claim_node_for_dispatch(node_id, run_id, now=now_iso())
-
-        wt_path, branch = _provision_claim_run(graph, root, node, run_id, worktree, cfg)
+        leased = _claim_run(graph, node_id, run_id, lease)
+        resumed = False
+        if leased is not None and leased.run_id != run_id:
+            resumed = True
+            run_id = leased.run_id
+            wt_path, branch = _held_checkout(graph, node_id)
+        else:
+            wt_path, branch = _provision_claim_run(graph, root, node, run_id, worktree, cfg)
         try:
             brief = render_brief(
                 graph,
@@ -155,14 +173,15 @@ def milknado_todo_claim(
                 orientation=WorkerOrientation(run_id, wt_path or root, branch),
             )
         except Exception:
-            claimed = (wt_path, branch) if wt_path is not None and branch is not None else None
-            _release_failed_claim(graph, root, (node_id, run_id), claimed)
+            if not resumed:
+                claimed = (wt_path, branch) if wt_path is not None and branch is not None else None
+                _release_failed_claim(graph, root, (node_id, run_id), claimed)
             raise
 
         override = cfg.flavors.get(node.flavor) if node.flavor is not None else None
         tools = _resolve_node_tools(cfg, override)
         _logger.info("milknado_todo_claim: node=%d run_id=%s (no spawn)", node_id, run_id)
-        return {
+        response: Response = {
             "run_id": run_id,
             "node_id": node_id,
             "brief": brief,
@@ -172,6 +191,9 @@ def milknado_todo_claim(
             "worktree_path": str(wt_path) if wt_path is not None else None,
             "max_iterations": profile.max_iterations,
         }
+        if leased is not None:
+            response |= {"owner": leased.owner, "lease_expires_at": leased.expires_at}
+        return response
     finally:
         graph.close()
 
