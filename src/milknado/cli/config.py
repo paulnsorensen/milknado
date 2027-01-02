@@ -9,13 +9,8 @@ from typing import Annotated
 import typer
 
 from milknado.cli._helpers import DEFAULT_PROJECT_ROOT, typer_option
-from milknado.domains.common import (
-    LoadedConfig,
-    default_config,
-    explain_view,
-    load_config_details,
-    resolved_view,
-)
+from milknado.domains.common import explain_view, resolved_view
+from milknado.project import load_project_details
 
 config_app = typer.Typer(name="config", help="Inspect effective configuration")
 
@@ -38,14 +33,6 @@ def show(
     """Print resolved configuration or source-attributed effective values."""
     if resolved == explain:
         raise typer.BadParameter("choose exactly one of --resolved or --explain")
-    root = project_root.resolve()
-    details = _load_details(root)
+    details = load_project_details(project_root)
     view = explain_view(details, flavor) if explain else resolved_view(details, flavor)
     typer.echo(json.dumps(view, indent=2, sort_keys=True))
-
-
-def _load_details(project_root: Path) -> LoadedConfig:
-    path = project_root / "milknado.toml"
-    if path.exists():
-        return load_config_details(path)
-    return LoadedConfig(default_config(project_root), {}, {})

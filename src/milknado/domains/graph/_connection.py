@@ -37,7 +37,12 @@ def open_connection(db_path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(str(db_path), check_same_thread=False)
     try:
         check = quick_check(conn)
-    except sqlite3.DatabaseError:
+    except sqlite3.DatabaseError as exc:
+        # The low byte is the primary code. Any other error, such as a lock, says
+        # nothing about the file, and the graph can be healthy and in use.
+        if exc.sqlite_errorcode & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            conn.close()
+            raise
         check = "error"
     if check != "ok":
         # Quarantine before close; closing the last handle can remove WAL sidecars.

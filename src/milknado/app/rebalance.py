@@ -15,8 +15,7 @@ from milknado.domains.graph import (
     RebalanceReport,
     RebalanceState,
 )
-
-_DB_PATH = Path(".milknado") / "milknado.db"
+from milknado.project import load_project_config
 
 
 @dataclass(frozen=True)
@@ -127,7 +126,7 @@ def rebalance(
     """Run selected passes; dry-run mutates only a migrated in-memory snapshot."""
     if options is None:
         options = RebalanceOptions()
-    db_path = project_root / _DB_PATH
+    db_path = load_project_config(project_root).db_path
     if options.dry_run and not db_path.exists():
         return RebalanceReport()
     graph = MikadoGraph.open_snapshot(db_path) if options.dry_run else MikadoGraph(db_path)

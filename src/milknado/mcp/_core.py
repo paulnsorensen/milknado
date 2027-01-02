@@ -122,7 +122,8 @@ mcp = FastMCP(
     instructions=(
         "Mikado graph execution tools: graph CRUD, batch planning, worker dispatch, "
         "detached loop runs, run polling/cancel, and roadmap import/export. "
-        "Set MILKNADO_PROJECT_ROOT or pass project_root to target a repo.\n\n"
+        "Set MILKNADO_PROJECT_ROOT or pass project_root to target a repo. Every checkout "
+        "of one repo shares the graph in its main checkout.\n\n"
         "Ephemeral cloud containers may be reclaimed on timeout. Before going idle, "
         "persist in-progress work to your branch; if you need run state, force-add "
         "`.milknado/milknado.db` plus its `-wal`/`-shm` sidecars, then remove "

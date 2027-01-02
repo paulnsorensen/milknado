@@ -103,9 +103,9 @@ def init(
         save_config(config, config_path)
         console.print(f"Created config: {config_path}")
 
-    project = open_project_for_cli(project_root, config)
+    project = open_project_for_cli(project_root)
     project.graph.close()
-    console.print(f"Database ready: {config.db_path}")
+    console.print(f"Database ready: {project.config.db_path}")
 
     crg = CrgAdapter(project_root)
     try:
