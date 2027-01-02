@@ -115,48 +115,6 @@ describe('CoordinatorCockpit', () => {
       String(url).endsWith('/commands') && options?.body?.toString().includes('"review_id":7'))).toBe(true));
   });
 
-  it('reviews proposed changes before sending an apply or reject command', async () => {
-    localStorage.setItem('milknado.coordinator.session', 'session-4');
-    vi.mocked(fetch).mockImplementation((input, options) => {
-      if (String(input) === '/api/coordinators') return response([]) as Promise<Response>;
-      if (options?.method === 'POST') return response({ status: 'accepted', result: {} }) as Promise<Response>;
-      return response({
-        session: { id: 'session-4', goal_id: 4, provider: 'codex' },
-        goal: { id: 4, description: 'Goal', status: 'pending', parent_id: null },
-        nodes: [{ id: 4, description: 'Goal', status: 'pending', parent_id: null }],
-        edges: [],
-        proposals: [
-          { id: 'plan-a', status: 'pending', manifest: { goal_summary: 'Ship', changes: [{ id: 'c1', path: 'src/a.py', description: 'Change A' }] } },
-          { id: 'plan-b', status: 'pending', manifest: {
-            goal_summary: 'Ship',
-            changes: [{ id: 'c2', path: 'src/b.py', description: 'Change B', depends_on: ['c1'] }],
-            new_relationships: [{ source_change_id: 'c1', dependant_change_id: 'c2', reason: 'new_import' }],
-          } },
-        ],
-        runs: [], reviews: [], recovery: [], provider_turns: [], provider_bindings: [],
-        capability_floor: {}, native_actions: [], unsupported_actions: [], events: [], cursor: 0,
-      }) as Promise<Response>;
-    });
-    render(<CoordinatorCockpit />);
-    const section = await screen.findByRole('region', { name: 'Plan proposals' });
-    expect(section.textContent).toContain('src/a.py');
-    expect(section.textContent).toContain('Change B');
-    expect(section.textContent).toContain('Depends on: c1');
-    expect(section.textContent).toContain('c1 → c2: new_import');
-    fireEvent.click(screen.getByRole('button', { name: 'Approve plan-a' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reject plan-b' })).not.toBeDisabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Reject plan-b' }));
-    await waitFor(() => {
-      const bodies = vi.mocked(fetch).mock.calls
-        .filter(([, options]) => options?.method === 'POST')
-        .map(([, options]) => JSON.parse(String(options?.body)) as { proposal_id: string; decision: string });
-      expect(bodies).toEqual(expect.arrayContaining([
-        expect.objectContaining({ proposal_id: 'plan-a', decision: 'accepted' }),
-        expect.objectContaining({ proposal_id: 'plan-b', decision: 'rejected' }),
-      ]));
-    });
-  });
-
   it('ignores a command response after switching coordinator sessions', async () => {
     localStorage.setItem('milknado.coordinator.session', 'session-a');
     let finishCommand!: (response: Response) => void;
@@ -180,13 +138,13 @@ describe('CoordinatorCockpit', () => {
     });
     render(<CoordinatorCockpit />);
     expect(await screen.findByText('Goal session-a', { selector: 'strong' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Propose plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
     fireEvent.click(screen.getByRole('button', { name: 'Goal B · codex' }));
     expect(await screen.findByText('Goal session-b', { selector: 'strong' })).toBeInTheDocument();
     await act(async () => { finishCommand(await response({ status: 'accepted', result: {} }) as Response); });
     expect(screen.getByText('Goal session-b', { selector: 'strong' })).toBeInTheDocument();
     expect(getState().coordinatorGraph?.nodes[0]?.description).toBe('Goal session-b');
-    expect(screen.queryByText(/plan_goal: accepted/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/recover: accepted/)).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('session-a/snapshot'))).toHaveLength(1);
   });
 
@@ -239,7 +197,7 @@ describe('CoordinatorCockpit', () => {
     expect(snapshotReads).toBe(2);
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
     expect(snapshotReads).toBe(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Propose plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(snapshotReads).toBe(3);
     expect(screen.getByText('After command', { selector: 'strong' })).toBeInTheDocument();

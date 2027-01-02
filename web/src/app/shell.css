@@ -813,9 +813,7 @@ body {
 
 .mk-coordinator-cockpit form,
 .mk-coordinator-evidence,
-.mk-coordinator-evidence section,
-.mk-coordinator-section,
-.mk-coordinator-proposal {
+.mk-coordinator-evidence section {
   display: flex;
   flex-direction: column;
   gap: var(--mk-space-2);
@@ -903,17 +901,9 @@ body {
   gap: var(--mk-space-2);
 }
 
-.mk-coordinator-section,
 .mk-coordinator-evidence section {
   padding-top: var(--mk-space-2);
   border-top: 1px solid var(--mk-line);
-}
-
-.mk-coordinator-proposal {
-  padding: var(--mk-space-2);
-  background: var(--mk-surface-raised);
-  border: 1px solid var(--mk-line);
-  border-radius: var(--mk-radius-md);
 }
 
 /* Below the one-screen canvas minimum, stack detail below the graph and let

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { useSyncExternalStore } from 'react';
 import { getState, selectedNodeId, subscribe } from '../../app/store';
 import { Milknado } from '../../design-system';
-import { EvidencePanel, ProposalPanel } from './CoordinatorPresentation';
+import { EvidencePanel } from './CoordinatorPresentation';
 import { useCoordinatorSession } from './useCoordinatorSession';
 
 export function CoordinatorCockpit(): ReactElement {
@@ -19,7 +19,7 @@ export function CoordinatorCockpit(): ReactElement {
       <header className="mk-coordinator-head">
         <h2 className="mk-coordinator-title">Coordinator</h2>
         <p className="mk-coordinator-lede">
-          Starting a goal creates a goal node. A Claude or Codex coordinator session plans it for your approval.
+          Starting a goal creates a goal node and its Claude or Codex coordinator session.
         </p>
       </header>
       {(sessions.length > 0 || sessionId) && (
@@ -52,11 +52,9 @@ export function CoordinatorCockpit(): ReactElement {
         <>
           <header className="mk-coordinator-goal"><strong>{snapshot.goal.description}</strong> <span className="mk-kicker">{snapshot.session.provider}</span></header>
           <div className="mk-coordinator-actions">
-            <Button variant="primary" disabled={busy} onClick={() => void send('plan_goal')}>Propose plan</Button>
             <Button disabled={busy} onClick={() => void send('recover')}>Recover</Button>
           </div>
           {commandResult && <p role="status">{commandResult}</p>}
-          <ProposalPanel proposals={snapshot.proposals} busy={busy} send={send} />
           <p className="mk-coordinator-meta">Session {snapshot.session.id}</p>
           <p className="mk-coordinator-meta">Graph: {snapshot.nodes.length} nodes · {snapshot.runs.length} runs</p>
           <p className="mk-coordinator-meta">Recovery: {snapshot.recovery.at(-1)?.status ?? 'not recorded'}</p>

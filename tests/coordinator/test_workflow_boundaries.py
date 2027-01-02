@@ -9,7 +9,6 @@ import pytest
 
 from milknado.domains.coordinator.journal import control_history
 from milknado.domains.coordinator.persistence import links_for_session
-from milknado.domains.coordinator.planning_workflow import CoordinatorPlanning
 from milknado.domains.coordinator.workflow import CoordinatorWorkflow
 from milknado.domains.execution import NodeLoopOutcome
 from milknado.domains.graph import GoalReviewRequest, GroupWorkspace, MikadoGraph
@@ -121,7 +120,7 @@ def test_native_failure_retries_without_finalizing_group_member(tmp_path: Path) 
     graph.close()
 
 
-def test_empty_goal_and_plan_do_not_write_coordinator_state(tmp_path: Path) -> None:
+def test_empty_goal_does_not_write_coordinator_state(tmp_path: Path) -> None:
     graph = MikadoGraph(tmp_path / "graph.db")
     with closing(sqlite3.connect(graph.db_path)) as conn:
         workflow = CoordinatorWorkflow(graph, conn)
@@ -129,8 +128,6 @@ def test_empty_goal_and_plan_do_not_write_coordinator_state(tmp_path: Path) -> N
             _ = workflow.start_goal("  ", "codex")
         assert graph.get_all_nodes() == []
         session = workflow.start_goal("Goal", "codex")
-        with pytest.raises(ValueError, match="plan identity"):
-            CoordinatorPlanning(graph, conn).record_plan(session, "", "accepted")
         assert links_for_session(conn, session.id) == ()
         assert control_history(conn, session.id) == ()
     graph.close()

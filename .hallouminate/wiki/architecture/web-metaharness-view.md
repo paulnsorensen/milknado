@@ -83,7 +83,7 @@ The existing browser and permission restrictions still apply.[^t3-web]
 | Goal controller | Reviewed plans, dependency admission, file claims, budgets, review policy, and acceptance |
 | Execution backend interface | Start, inspect, wait, request cancellation, and report supported operations |
 | T3 adapter and T3 | Map domain attempts to threads/runs; execute provider work and own runtime lifecycle |
-| Planning and intelligence | Produce validated plans; obtain external code-graph facts independently of runtime choice |
+| Planning and intelligence | Outside Milknado since 2027-01-02; the easy-cheese project owns them |
 
 This interface is not a drop-in implementation of today's `LoopPort`.
 That port includes local paths, completion callbacks, worker-stop operations, review, and specification verification.
@@ -109,9 +109,8 @@ Cancellation would distinguish the named run from stopping the whole thread and 
 T3's broad `stop` option ignores `runId`; a safe adapter must not apply it to a reused thread accidentally.[^runtime-control]
 An interrupt acknowledgement would not prove that all workers have exited.
 
-The planning extraction would start with the existing batch-plan return boundary, not the whole `Planner`.
-Milknado's external code-review-graph dependency would remain separate; the reusable value is validation, batching, and context policy.
-See [planning pipeline extraction](./planning.md#planning-pipeline-extraction-for-runtime-reuse).
+Milknado removed its planner and code-review-graph dependency on 2027-01-02, so no planning extraction remains.
+Planning and code intelligence belong to the separate easy-cheese project; see the [removal decision](../history/planner-and-crg-removal.md).
 
 A first trial would run two dependent tasks through T3 and retain the existing goal acceptance gate.
 It would test lost replies, restart, reconnect, a permission pause, cancellation, and a late result from an old attempt.

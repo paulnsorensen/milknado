@@ -15,31 +15,6 @@ from milknado.domains.common import NodeKind, NodeSpec
 from milknado.domains.common.types import BUILTIN_FLAVORS
 from milknado.domains.graph import MikadoGraph
 
-# ── helpers ────────────────────────────────────────────────────────────────────
-
-
-def _simple_plan():
-    """Minimal BatchPlan with one batch child, for batching_bridge tests."""
-    from milknado.domains.batching import Batch, BatchPlan, FileChange
-    from milknado.domains.planning.manifest import MANIFEST_VERSION, PlanChangeManifest
-
-    change = FileChange(id="a", path="src/a.py", description="Change A")
-    manifest = PlanChangeManifest(
-        manifest_version=MANIFEST_VERSION,
-        changes=(change,),
-        new_relationships=(),
-        goal="test goal",
-        goal_summary="test goal summary",
-        spec_path=None,
-    )
-    plan = BatchPlan(
-        batches=(Batch(index=0, change_ids=("a",), depends_on=()),),
-        spread_report=(),
-        solver_status="OPTIMAL",
-    )
-    return plan, manifest
-
-
 # ── containment enforcement ────────────────────────────────────────────────────
 
 
@@ -320,8 +295,6 @@ class TestMissingColumnDefaults:
                 completed_at TEXT,
                 dispatched_at TEXT,
                 completion_duration_seconds REAL,
-                oversized INTEGER NOT NULL DEFAULT 0,
-                batch_index INTEGER,
                 kind TEXT NOT NULL DEFAULT 'task'
             );
             CREATE TABLE edges (
@@ -338,27 +311,6 @@ class TestMissingColumnDefaults:
             match=r"obsolete milknado database schema.*flavor",
         ):
             _ = MikadoGraph(db_path)
-
-
-# ── apply_batches_to_graph kinds ─────────────────────────────────────────────
-
-
-class TestApplyBatchesKinds:
-    def test_apply_batches_produces_goal_root_and_task_children(self, graph: MikadoGraph) -> None:
-        """apply_batches_to_graph produces a GOAL root with TASK children."""
-        from milknado.domains.planning.batching_bridge import apply_batches_to_graph
-
-        plan, manifest = _simple_plan()
-        created = apply_batches_to_graph(graph, plan, manifest)
-
-        goal_root = graph.get_node(created[0])
-        assert goal_root is not None
-        assert goal_root.kind == NodeKind.GOAL
-
-        for nid in created[1:]:
-            node = graph.get_node(nid)
-            assert node is not None
-            assert node.kind == NodeKind.TASK
 
 
 # ── coverage: uncovered branches ───────────────────────────────────────────────
@@ -891,19 +843,3 @@ class TestUpdateNodeFieldsConflictingFlavor:
                 flavor="research",
             )
         g2.close()
-
-
-# ── cure: finding 4 — batching_bridge rejects a parent that can't hold TASKs ──
-
-
-class TestApplyBatchesParentContainmentCheck:
-    def test_task_parent_rejects_roadmap_parent_id(self, graph: MikadoGraph) -> None:
-        """apply_batches_to_graph with a ROADMAP parent_id must raise because
-        ROADMAP → TASK is not in VALID_CHILD_KINDS."""
-        from milknado.domains.planning.batching_bridge import apply_batches_to_graph
-
-        roadmap = graph.add_node("rm", spec=NodeSpec(kind=NodeKind.ROADMAP))
-        plan, manifest = _simple_plan()
-
-        with pytest.raises(ValueError, match="parent"):
-            _ = apply_batches_to_graph(graph, plan, manifest, parent_id=roadmap.id)

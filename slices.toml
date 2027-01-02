@@ -15,18 +15,11 @@ roots = ["src"]
 # Domain slices. Each crust is the slice `__init__.py`.
 
 [[slice]]
-name = "batching"
-paths = ["src/milknado/domains/batching"]
-crust = ["src/milknado/domains/batching/__init__.py"]
-shape = "thin-facade"
-may_depend_on = ["common"]
-
-[[slice]]
 name = "coordinator"
 paths = ["src/milknado/domains/coordinator"]
 crust = ["src/milknado/domains/coordinator/__init__.py"]
 shape = "thin-facade"
-may_depend_on = ["common", "execution", "graph", "loop", "planning"]
+may_depend_on = ["common", "execution", "graph", "loop"]
 
 [[slice]]
 name = "dispatch"
@@ -40,7 +33,7 @@ name = "execution"
 paths = ["src/milknado/domains/execution"]
 crust = ["src/milknado/domains/execution/__init__.py"]
 shape = "thin-facade"
-may_depend_on = ["common", "dispatch", "graph", "loop", "planning"]
+may_depend_on = ["common", "dispatch", "graph", "loop"]
 
 [[slice]]
 name = "github"
@@ -54,14 +47,7 @@ name = "graph"
 paths = ["src/milknado/domains/graph"]
 crust = ["src/milknado/domains/graph/__init__.py"]
 shape = "thin-facade"
-may_depend_on = ["batching", "common"]
-
-[[slice]]
-name = "planning"
-paths = ["src/milknado/domains/planning"]
-crust = ["src/milknado/domains/planning/__init__.py"]
-shape = "thin-facade"
-may_depend_on = ["batching", "common", "graph"]
+may_depend_on = ["common"]
 
 [[slice]]
 name = "reporting"
@@ -109,13 +95,13 @@ may_depend_on = ["common", "coordinator", "dispatch", "execution", "github", "gr
 [[spine]]
 name = "app"
 paths = ["src/milknado/app"]
-may_depend_on = ["adapters", "batching", "common", "coordinator", "dispatch", "execution", "graph", "planning", "root"]
+may_depend_on = ["adapters", "common", "coordinator", "dispatch", "execution", "graph", "root"]
 
 [[spine]]
 name = "cli"
 paths = ["src/milknado/cli"]
 may_depend_on = [
-  "adapters", "app", "common", "coordinator", "dispatch", "execution", "github", "graph", "planning",
+  "adapters", "app", "common", "coordinator", "dispatch", "execution", "github", "graph",
   "plugins", "root", "web", "wiki",
 ]
 
@@ -123,7 +109,7 @@ may_depend_on = [
 name = "mcp"
 paths = ["src/milknado/mcp"]
 may_depend_on = [
-  "adapters", "app", "batching", "common", "dispatch", "execution", "github", "graph", "planning",
+  "adapters", "app", "common", "dispatch", "execution", "github", "graph",
   "root", "wiki",
 ]
 

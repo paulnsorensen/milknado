@@ -9,11 +9,14 @@ The `[project.scripts]` section in `pyproject.toml` declares both executables:
 
 Both are thin facades. They parse arguments / requests, resolve config + open the graph DB,
 then hand off to the domain slices under `src/milknado/domains/`. Neither holds Mikado logic
-of its own — that lives in `planning`, `execution`, `batching`, `dispatch`, `graph`, `common`.
+of its own — that lives in `execution`, `dispatch`, `graph`, `common`.
+
+The planner and code-intelligence entry points (`plan`, `index`, `crg`, `milknado_plan_batches`,
+`milknado_plan_apply`) were removed on 2027-01-02; see the [removal decision](../history/planner-and-crg-removal.md).
 
 ## Why two
 
-The CLI is the interactive front door (plan a spec, run the loop, inspect state). The MCP
+The CLI is the interactive front door (edit the graph, run the loop, inspect state). The MCP
 server exposes the same engine as tools so an agent in another harness can drive the graph
 in-loop — adding nodes, polling detached runs, walking the todo tree — without shelling out.
 They share the domain layer; they do not share a process or import each other.
@@ -25,9 +28,9 @@ Project-root resolution and graph/config opening are shared application policy i
 `OpenProject` bootstrap. CLI helpers may render plugin and parent-block messages, but they
 route project loading through that shared bootstrap rather than discovering policy separately.
 
-Application policy modules are presentation-free: `app/plan.py` returns planning results and
-application errors, and `app/run.py` returns typed protected-branch refusals. Rich rendering,
-interactive prompts, and Typer exit-code mapping belong to `cli/plan.py` and `cli/run.py`.
+Application policy modules are presentation-free: `app/run.py` returns typed
+protected-branch refusals. Rich rendering, interactive prompts, and Typer exit-code mapping
+belong to `cli/run.py`.
 MCP handlers use the parsers in `mcp/_core.py` for external enum normalization and return
 structured values/errors without writing to stdout or stderr.
 
@@ -44,19 +47,15 @@ it is admitted.
 (exported as `app`) and mounts the sub-apps + commands defined in sibling modules. Each
 command group lives in its own module so no file blows the 300-line cap.
 
-- **Top-level commands** (`cli/__init__.py`): `init` (create `milknado.toml`, init DB + CRG
-  index, optionally install Rust tools, wire worker hooks), `index` (rebuild CRG), `status`
+- **Top-level commands** (`cli/__init__.py`): `init` (create `milknado.toml`, init DB,
+  optionally install Rust tools, wire worker hooks), `status`
   (render the graph tree, enriched with live loop run states), `rebalance` (sweep finished
   subtrees, regroup orphans, reap worktrees — see [[graph-status-reconciliation]]),
-  `crg` (architecture overview), `add-node`, `doctor` (health checks).
-- **Planning** (`cli/plan.py`): the `plan` command. Accepts `--spec` (.md) and/or `--issue`
-  (GitHub refs fetched via `gh`), materializes a combined spec into `.milknado/issues/`,
-  derives a goal from the first `# heading`, and delegates to `domains.planning.Planner`.
-  Supports `--interactive` accept/revise/cancel iteration.
+  `add-node`, `doctor` (health checks).
 - **Execution** (`cli/run.py`): the `run` command (parallel loops over ready leaf
   nodes) and `attach` (join an in-flight run's TUI).
-- **Agents** (`cli/agents.py`): `agents check` — prints resolved planning/execution commands
-  and a sample planning argv (with env/stdin redacted).
+- **Agents** (`cli/agents.py`): `agents check` — prints the resolved agent family
+  and execution command.
 - **Config** (`cli/config.py`): `config show` — the effective, layered configuration
   (see [[config-layering]]).
 - **Graph edits** (`cli/graph.py`): `graph archive` / `graph unarchive` (archive lifecycle)
@@ -80,8 +79,7 @@ an import cycle. Project root comes from the `project_root` arg or `MILKNADO_PRO
 `main()` in `mcp/server.py` imports the tool modules — `github`, `node`, `loop`,
 `rebalance`, `run`, `todo`, `todo_mutate`, `wiki` — purely for their **import side effect**:
 each module's `@mcp.tool()` decorators register on the shared instance at import time. It then
-calls `mcp.run()`. (`mcp/server.py` itself also defines `milknado_graph_summary`,
-`milknado_plan_batches`, and `milknado_plan_apply`.) Tools are grouped by capability:
+calls `mcp.run()`. (`mcp/server.py` itself also defines `milknado_graph_summary`.) Tools are grouped by capability:
 
 - **Todo workflow — read** (`mcp/todo.py`): `milknado_todo_tree`, `milknado_todo_next`,
   `milknado_todo_brief`, `milknado_get_node` — brief rendering delegates to
@@ -93,10 +91,6 @@ calls `mcp.run()`. (`mcp/server.py` itself also defines `milknado_graph_summary`
   `VALID_TRANSITIONS`.
 - **Node claim / verify** (`mcp/node.py`): `milknado_goal_claim`, `milknado_goal_release`,
   `milknado_todo_claim`, `milknado_node_verify`.
-- **Planning** (`mcp/server.py`): `milknado_plan_batches` accepts file changes + new
-  relationships (hash anchors / symbol refs) and turns them into a batch plan, guarding
-  against mega-batches over a change threshold; `milknado_plan_apply` writes a caller-produced
-  `milknado.plan.v2` manifest to the graph as nodes.
 - **Run start / poll / cancel** (`mcp/run.py`, `mcp/loop.py`): `milknado_run_inline` (sync),
   `milknado_run_inline_start` / `milknado_run_inline_poll`, `milknado_run_loop_start` /
   `milknado_run_loop_poll` (detached worktree + full loop), `milknado_run_list`,
@@ -121,9 +115,9 @@ _Source: PR #325 affinage · Updated: 2026-07-25 · Supersedes: none_
 
 ### Dependency compatibility
 
-Milknado's MCP server and CRG adapter share the FastMCP dependency.
-PyPI's code-review-graph package metadata requires FastMCP below version 4 for release 2.3.9.[^crg-metadata]
-PR 515 therefore uses `fastmcp>=3.4.8,<4` and keeps every other requested dependency floor.[^pr-515-constraint]
+PR 515 chose `fastmcp>=3.4.8,<4` because code-review-graph 2.3.9 required FastMCP below version 4.[^crg-metadata][^pr-515-constraint]
+Milknado dropped code-review-graph on 2027-01-02, so that reason no longer applies.
+The `<4` limit stays until someone tests the MCP server with FastMCP 4.
 Regenerate `uv.lock` after manifest changes. Verify the locked install and run `just check-llm` before publication.[^pr-515-lock]
 
 [^crg-metadata]: [code-review-graph package metadata](../sources/code-review-graph.md), verified 2026-10-08.
@@ -142,6 +136,4 @@ reconnect to pick up the new process and the freshly-registered tools.
 
 - `pyproject.toml` `[project.scripts]` — the two console-script entry points.
 - `src/milknado/domains/` — where both facades delegate the actual engine logic.
-- [[batching]] §Startup cost — the CP-SAT solver (`ortools`) is lazily loaded so
-  it no longer taxes every CLI/MCP startup; `fastmcp`/`pandas` import cost is a
-  tracked follow-up (#381).
+- Issue #381 tracks the `fastmcp`/`pandas` import cost at CLI and MCP startup.

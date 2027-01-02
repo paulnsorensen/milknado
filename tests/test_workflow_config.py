@@ -168,8 +168,7 @@ def test_global_max_iterations_rejects_bool(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("payload", "message"),
     [
-        ({"plan_reviewer_agent": 7}, "plan_reviewer_agent must be a string"),
-        ({"plan_review_max_rounds": True}, "plan_review_max_rounds must be an integer"),
+        ({"commit_footer": 7}, "commit_footer must be a string"),
         ({"flavor": {"x": {"execution_agent": 7}}}, "execution_agent must be a string"),
         ({"flavor": {"x": {"brief_prepend": 7}}}, "brief_prepend must be a string"),
         ({"flavor": {"x": {"brief_prepend_path": ["ok", 7]}}}, "brief_prepend_path"),

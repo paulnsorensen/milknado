@@ -1,6 +1,6 @@
 # Prompt Threading — how briefs and worker definitions reach a dispatch
 
-One resolver, two prompt pipelines, three prepend knobs. The map that keeps
+One resolver, one brief pipeline, two brief knobs. The map that keeps
 them straight.
 
 ## Kind gates *whether*, flavor picks *which*
@@ -52,13 +52,14 @@ subprocess entry points: `RunLoop._dispatch_batch` and the detached
 `_loop_node_runner`. The base execution config starts from
 `worker_brief_prepend`; a flavor profile replaces it per node.
 
-## Three prepend knobs — don't conflate
+## Two brief knobs — don't conflate
 
 | Knob | Feeds | Path |
 |---|---|---|
 | `[milknado.flavor.<name>] brief_prepend` (or `_path`) | worker brief header | native/MCP and subprocess loop |
-| `planning_prompt_prepend` (cfg) | goal-decomposition prompt (`cli/plan.py` via `planning/context.py`) | planning only |
 | flavor `## Instructions` block | brief tail | static, code-owned (`brief.py`), only `review`/`plate` customized |
+
+A third knob, `planning_prompt_prepend`, was removed with the planner on 2027-01-02.
 
 ## Worker tool surfaces (who may call what)
 

@@ -17,8 +17,6 @@ COORDINATOR_TABLES = (
     "coordinator_web_receipts",
     "coordinator_dispatches",
     "coordinator_action_receipts",
-    "coordinator_plans",
-    "coordinator_plan_proposals",
     "coordinator_provider_bindings",
     "coordinator_turn_events",
 )
@@ -52,7 +50,6 @@ def _seed_coordinator_children(conn: sqlite3.Connection, session_id: str) -> Non
             + "(command_id, session_id, provider_session_id, action_hash, state, created_at)",
             ("action", session_id, "provider", "hash", "accepted", "now"),
         ),
-        ("coordinator_plans (operation_id, session_id)", ("plan", session_id)),
         (
             "coordinator_provider_bindings "
             + "(coordinator_id, scope_kind, scope_id, provider_family, provider_session_id)",
@@ -75,12 +72,6 @@ def _seed_remaining_coordinator_rows(conn: sqlite3.Connection, session_id: str) 
         "INSERT INTO coordinator_web_receipts "
         + "(command_id, session_id, command_hash, status, result_json) VALUES (?, ?, ?, ?, ?)",
         ("web", session_id, "hash", "accepted", "{}"),
-    )
-    _ = conn.execute(
-        "INSERT INTO coordinator_plan_proposals "
-        + "(id, session_id, manifest_json, context_path, graph_revision, status) "
-        + "VALUES (?, ?, ?, ?, ?, ?)",
-        ("proposal", session_id, "{}", "context", 0, "pending"),
     )
 
 

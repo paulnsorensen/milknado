@@ -32,8 +32,6 @@ def _complete_node(graph: MikadoGraph, db_path: Path) -> int:
             wiki_ref="wiki-root",
             github_ref="PVTI-root",
             artifact_path="docs/root.md",
-            oversized=True,
-            batch_index=4,
         ),
     )
     _ = graph.claim_or_reclaim_goal(node.id, "goal-run", pid=123, now="2026-09-11T00:00:00+00:00")
@@ -94,8 +92,6 @@ def test_node_detail_covers_every_mikado_node_field_and_related_history(tmp_path
         created_at=datetime(2026, 9, 11, tzinfo=UTC),
         completed_at=datetime(2026, 9, 11, 0, 0, 3, tzinfo=UTC),
         dispatched_at=datetime(2026, 9, 11, 0, 0, 1, tzinfo=UTC),
-        oversized=True,
-        batch_index=4,
         completion_duration_seconds=2.5,
         kind=NodeKind.GOAL,
         flavor=None,

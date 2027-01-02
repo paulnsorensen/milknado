@@ -91,7 +91,6 @@ def _coordinator_host(
 ) -> tuple[CoordinatorControl, NativeCoordinatorTurns]:
     from milknado import adapters
     from milknado.adapters.coordinator_turns import NativeCoordinatorTurns
-    from milknado.app.plan import build_planner
     from milknado.domains.coordinator import (
         CoordinatorControl,
         CoordinatorServices,
@@ -100,7 +99,6 @@ def _coordinator_host(
 
     turn_runtime = NativeCoordinatorTurns(project_root, config, graph)
     services = CoordinatorServices(
-        planner=build_planner(graph, project_root, config),
         recovery_runtime=RecoveryRuntime(
             graph.groups,
             project_root,

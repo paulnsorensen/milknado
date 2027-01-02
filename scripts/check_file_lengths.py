@@ -28,8 +28,6 @@ def _violations(
     failures: list[str] = []
     source_root = root / "src" / "milknado"
     for path in sorted(source_root.rglob("*.py")):
-        if "_vendor" in path.parts:
-            continue
         relative = path.relative_to(root).as_posix()
         actual = len(path.read_text(encoding="utf-8").splitlines())
         waiver = exceptions.get(relative)

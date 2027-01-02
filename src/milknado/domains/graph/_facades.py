@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable
 from typing import cast
 
 import milknado.domains.graph._goal_review as _goal_review
@@ -179,10 +178,6 @@ class _FileFacade(_SubFacade):
     @synchronized
     def for_node(self, node_id: int) -> list[str]:
         return _persistence.get_file_ownership(self._conn, node_id)
-
-    @synchronized
-    def for_nodes(self, node_ids: Iterable[int] | None = None) -> dict[int, list[str]]:
-        return _persistence.get_file_ownership_map(self._conn, node_ids)
 
 
 class _GithubFacade(_SubFacade):

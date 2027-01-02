@@ -18,11 +18,9 @@ from milknado.domains.coordinator.control_models import (
     CoordinatorCommandReceipt,
     CreateGroup,
     DecideGoalReview,
-    DecidePlanProposal,
     DispatchTask,
     FailLaunch,
     FinishTask,
-    PlanGoal,
     RecordRevision,
     Recover,
     RequestGoalReview,
@@ -137,7 +135,7 @@ class CoordinatorControl:
             )
             if existing is not None:
                 return existing
-            if not isinstance(command, (PlanGoal, DecidePlanProposal, Recover)):
+            if not isinstance(command, Recover):
                 return self._execute_reserved(session_id, command)
         return self._execute_reserved(session_id, command)
 
@@ -215,18 +213,8 @@ class CoordinatorControl:
             session = get_coordinator(self._conn, session_id)
             assert session is not None
         match command:
-            case PlanGoal() | CreateGroup() | DispatchTask() | RecordRevision():
-                return self._workflow_command(workflow, session, command)
-            case DecidePlanProposal():
-                if self._services.planner is None:
-                    return "unavailable", "Planner is not connected."
-                return "accepted", workflow.decide_plan(
-                    session,
-                    self._services.planner,
-                    self._root,
-                    command.proposal_id,
-                    command.decision,
-                )
+            case CreateGroup() | DispatchTask() | RecordRevision():
+                return "accepted", self._workflow_command(workflow, session, command)
             case AttemptCommand() | FailLaunch() | FinishTask():
                 return "accepted", apply_attempt_command(workflow, session, command)
             case RequestGoalReview():
@@ -259,26 +247,18 @@ class CoordinatorControl:
         self,
         workflow: CoordinatorWorkflow,
         session: CoordinatorSession,
-        command: PlanGoal | CreateGroup | DispatchTask | RecordRevision,
-    ) -> tuple[Literal["accepted", "unavailable"], object]:
+        command: CreateGroup | DispatchTask | RecordRevision,
+    ) -> object:
         match command:
-            case PlanGoal():
-                if self._services.planner is None:
-                    return "unavailable", "Planner is not connected."
-                return "accepted", workflow.plan_goal(
-                    session, self._services.planner, self._root, command.command_id
-                )
             case CreateGroup():
                 workspace = GroupWorkspace(
                     command.worktree_path, command.branch_name, command.provider_session_id
                 )
-                return "accepted", workflow.create_group(
-                    session, command.graph_id, command.tasks, workspace
-                )
+                return workflow.create_group(session, command.graph_id, command.tasks, workspace)
             case DispatchTask():
-                return "accepted", workflow.dispatch_task(
+                return workflow.dispatch_task(
                     session, command.group_id, command.node_id, command.run_id
                 )
             case RecordRevision():
                 workflow.record_revision(session, command.revision_id, command.affected_node_ids)
-                return "accepted", None
+                return None

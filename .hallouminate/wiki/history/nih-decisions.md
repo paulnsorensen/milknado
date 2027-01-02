@@ -7,6 +7,8 @@ the decision on record — not to demand a change — belongs here.
 
 ## Hand-rolled iterative Tarjan SCC (#78)
 
+> **Retired 2027-01-02.** Milknado removed the batching slice, so it no longer contains this Tarjan code.
+> See the [removal decision](./planner-and-crg-removal.md). The entry below is history.
 `src/milknado/domains/batching/_tarjan.py` implements strongly-connected-component
 detection by hand — `compute_sccs`, exercised through the caller-facing
 `contract_sccs` wrapper. The change-graph cycle detection in the batching domain

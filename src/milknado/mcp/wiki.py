@@ -62,8 +62,8 @@ def milknado_roadmap_import(roadmap_slug: str, project_root: str = "") -> Respon
     """Seed milknado roadmap + goal nodes from the wiki roadmap directory.
 
     Reads <project_root>/.hallouminate/wiki/roadmaps/<roadmap_slug>/; idempotent
-    (re-import creates no duplicates). Seeds the goal layer only — task
-    decomposition stays a separate milknado_plan_batches step.
+    (re-import creates no duplicates). Seeds the goal layer only — add
+    tasks with milknado_todo_add.
     """
     root, wiki_root = _wiki_root_for(project_root)
     graph, _cfg = open_graph(root)

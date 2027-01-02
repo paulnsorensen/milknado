@@ -268,8 +268,6 @@ def node_inspector_text(node: MikadoNode | None, detail: NodeDetailSnapshot | No
         _field("goal_run_id", node.goal_run_id),
         _field("pid", node.pid),
         _field("flavor", node.flavor),
-        _field("oversized", node.oversized),
-        _field("batch_index", node.batch_index),
         "",
         "Paths",
         _field("parent_id", node.parent_id),

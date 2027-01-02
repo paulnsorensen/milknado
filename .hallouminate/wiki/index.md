@@ -12,7 +12,7 @@ that section's list automatically.
 ## Sections
 
 - [Architecture](./architecture/index.md) — how the engine is built: the
-  Mikado graph, planning, batching, execution/dispatch, adapters, entry points.
+  Mikado graph, execution/dispatch, adapters, entry points.
 - [Conventions](./conventions/index.md) — the build gate (`just check-llm`),
   code style, complexity budgets, and engineering principles.
 - [Gotchas](./gotchas/index.md) — pitfalls that cost real debugging time:

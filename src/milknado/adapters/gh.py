@@ -21,7 +21,6 @@ import msgspec
 
 from milknado.domains.github import (
     GithubField,
-    GithubIssue,
     GithubItem,
     GithubProject,
 )
@@ -238,14 +237,6 @@ def gh_field_create_text(number: int, owner: str, name: str) -> str:
         _IdResponse,
     )
     return response.id
-
-
-def gh_issue_view(ref: str) -> GithubIssue:
-    """Return validated identity and content for one GitHub issue."""
-    return _run_model(
-        ["issue", "view", ref, "--json", "title,body,number,url"],
-        GithubIssue,
-    )
 
 
 def gh_issue_create(owner: str, repo: str, title: str, body: str) -> str:

@@ -7,6 +7,9 @@ prereqs: []
 ---
 # Calibrate the batching heuristics from telemetry
 
+> **Dropped 2027-01-02.** Milknado removed the batch planner, so nothing remains to calibrate.
+> See the [removal decision](../../history/planner-and-crg-removal.md). Do not execute this goal.
+
 ## Intent
 
 `MEGA_BATCH_THRESHOLD = 5` is, by the wiki's own admission, an **uncalibrated

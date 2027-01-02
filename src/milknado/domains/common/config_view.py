@@ -76,14 +76,10 @@ def _config_path(details: LoadedConfig, key: str) -> tuple[str, ...]:
         return ("worker", "tools")
     if key == "flavors":
         return ("flavor",)
-    if key == "planning_prompt_prepend":
-        return _prompt_path(details, "planning_prepend")
     if key == "worker_brief_prepend":
         return _prompt_path(details, "worker_brief_prepend")
     if key == "execution_agent" and origin_for(details.origins, (key,)) == "default":
         return ("worker", "tools", details.config.agent_family)
-    if key == "planning_agent" and origin_for(details.origins, (key,)) == "default":
-        return ("agent_family",)
     return (key,)
 
 

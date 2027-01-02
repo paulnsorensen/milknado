@@ -29,10 +29,6 @@ class TestDefaultConfig:
         cfg = default_config(tmp_path)
         assert cfg.db_path == tmp_path / ".milknado" / "milknado.db"
 
-    def test_planning_agent_not_empty(self, tmp_path: Path) -> None:
-        cfg = default_config(tmp_path)
-        assert len(cfg.planning_agent) > 0
-
     def test_execution_agent_not_empty(self, tmp_path: Path) -> None:
         cfg = default_config(tmp_path)
         assert len(cfg.execution_agent) > 0
@@ -106,26 +102,11 @@ class TestLoadConfig:
 
         assert raw == {"worker": {"tools": {"claude": ["Read"]}}}
 
-    def test_loads_custom_planning_agent(self, tmp_path: Path) -> None:
-        toml = '[milknado]\nagent_family = "claude"\nplanning_agent = "claude --model opus"\n'
-        path = self._write_toml(tmp_path, toml)
-        cfg = load_config(path)
-        assert "opus" in cfg.planning_agent
-
     def test_loads_custom_execution_agent(self, tmp_path: Path) -> None:
         toml = '[milknado]\nagent_family = "claude"\nexecution_agent = "claude --model haiku"\n'
         path = self._write_toml(tmp_path, toml)
         cfg = load_config(path)
         assert "haiku" in cfg.execution_agent
-
-    def test_loads_planning_validation_hook(self, tmp_path: Path) -> None:
-        toml = (
-            '[milknado]\nagent_family = "claude"\n'
-            'planning_validation_hook = "python scripts/validate_plan.py"\n'
-        )
-        path = self._write_toml(tmp_path, toml)
-        cfg = load_config(path)
-        assert cfg.planning_validation_hook == "python scripts/validate_plan.py"
 
     def test_invalid_family_raises(self, tmp_path: Path) -> None:
         toml = '[milknado]\nagent_family = "openai"\n'
@@ -214,7 +195,6 @@ class TestSaveConfig:
         assert loaded.agent_family == cfg.agent_family
         assert loaded.concurrency_limit == cfg.concurrency_limit
         assert loaded.worktree is True
-        assert loaded.planning_validation_hook is None
         assert loaded.completion_timeout_seconds is None
 
     def test_roundtrip_preserves_explicit_completion_timeout(self, tmp_path: Path) -> None:
@@ -236,8 +216,7 @@ class TestSaveConfig:
 
     def test_escapes_backslashes(self, tmp_path: Path) -> None:
         cfg = MilknadoConfig(
-            planning_agent='cmd "quoted"',
-            execution_agent="cmd",
+            execution_agent='cmd "quoted"',
             project_root=tmp_path,
             db_path=tmp_path / ".milknado" / "milknado.db",
         )
@@ -246,17 +225,15 @@ class TestSaveConfig:
         content = path.read_text()
         assert '\\"quoted\\"' in content
 
-    def test_roundtrip_preserves_prompt_prepends(self, tmp_path: Path) -> None:
+    def test_roundtrip_preserves_worker_brief_prepend(self, tmp_path: Path) -> None:
         cfg = MilknadoConfig(
             project_root=tmp_path,
             db_path=tmp_path / ".milknado" / "milknado.db",
-            planning_prompt_prepend="team rule: just build first",
             worker_brief_prepend="touch only listed files\nfollow up via tracker",
         )
         path = tmp_path / "milknado.toml"
         save_config(cfg, path)
         loaded = load_config(path, include_global=False)
-        assert loaded.planning_prompt_prepend == "team rule: just build first"
         assert loaded.worker_brief_prepend == "touch only listed files\nfollow up via tracker"
 
     def test_roundtrip_preserves_worker_tools(self, tmp_path: Path) -> None:
@@ -317,29 +294,6 @@ claude = [\"...\", \"mcp__github__*\"]
         assert "commit_footer" not in content
         loaded = load_config(path, include_global=False)
         assert loaded.commit_footer is None
-
-    def test_config_roundtrips_plan_reviewer_agent(self, tmp_path: Path) -> None:
-        cfg = MilknadoConfig(
-            project_root=tmp_path,
-            db_path=tmp_path / ".milknado" / "milknado.db",
-            plan_reviewer_agent="claude --model sonnet -p",
-            plan_review_max_rounds=5,
-        )
-        path = tmp_path / "milknado.toml"
-        save_config(cfg, path)
-        loaded = load_config(path, include_global=False)
-        assert loaded.plan_reviewer_agent == "claude --model sonnet -p"
-        assert loaded.plan_review_max_rounds == 5
-
-    def test_plan_reviewer_agent_omitted_stays_none(self, tmp_path: Path) -> None:
-        cfg = default_config(tmp_path)
-        path = tmp_path / "milknado.toml"
-        save_config(cfg, path)
-        content = path.read_text()
-        assert "plan_reviewer_agent" not in content
-        loaded = load_config(path, include_global=False)
-        assert loaded.plan_reviewer_agent is None
-        assert loaded.plan_review_max_rounds == 3
 
     def test_roundtrip_skips_empty_prompt_and_worker_sections(self, tmp_path: Path) -> None:
         cfg = default_config(tmp_path)

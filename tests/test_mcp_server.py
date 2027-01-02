@@ -2669,9 +2669,9 @@ def test_mcp_tool_modules_register_expected_tool_names() -> None:
 
     Pins the sorted name list so silently dropping mcp_todo_mutate (or any other
     module from main()) is caught: the count and the names both fail.
-    The mcp instance is a test-session singleton; mcp_server's two module-level
-    tools (milknado_graph_summary, milknado_plan_batches) are registered at import
-    time of mcp_server which the test suite itself imports, so they appear here too.
+    The mcp instance is a test-session singleton; mcp_server's module-level
+    tool (milknado_graph_summary) is registered at import time of mcp_server, which
+    the test suite itself imports, so it appears here too.
     """
     from milknado.mcp import (
         github,
@@ -2707,8 +2707,6 @@ def test_mcp_tool_modules_register_expected_tool_names() -> None:
         "milknado_graph_summary",
         "milknado_move_node",
         "milknado_node_verify",
-        "milknado_plan_apply",
-        "milknado_plan_batches",
         "milknado_rebalance",
         "milknado_roadmap_export",
         "milknado_roadmap_import",
@@ -2743,7 +2741,6 @@ def test_mcp_metadata_stays_succinct_and_accurate() -> None:
 
     families = (
         "graph CRUD",
-        "batch planning",
         "worker dispatch",
         "detached loop runs",
         "run polling/cancel",

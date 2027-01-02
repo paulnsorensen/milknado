@@ -1,18 +1,14 @@
 from __future__ import annotations
 
-import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 from typing import cast
 
 import pytest
-from typing_extensions import override
 
 from milknado.domains.common import (
     CONTROLLER_MASTER_ENV,
-    CrgPort,
-    NodeKind,
     NodeStatus,
     SessionContext,
     SessionEvent,
@@ -26,7 +22,6 @@ from milknado.domains.coordinator.persistence import (
     link_entity,
     links_for_session,
 )
-from milknado.domains.coordinator.planning_workflow import CoordinatorPlanning
 from milknado.domains.coordinator.turns import TurnLaunch, bind_confirmed_identity
 from milknado.domains.coordinator.workflow import CoordinatorWorkflow
 from milknado.domains.execution import NodeLoopOutcome
@@ -38,17 +33,15 @@ from milknado.domains.graph import (
     MikadoGraph,
     bind_execution_group_provider,
 )
-from milknado.domains.planning import Planner, PlanningPorts, PlanningProcessResult
 from milknado.loop.sessions import ProviderSessionIdentity, RuntimeSession, SessionChannel
 
 
-def test_goal_plan_group_and_receipts_survive_reopen(tmp_path: Path) -> None:
+def test_goal_group_and_receipts_survive_reopen(tmp_path: Path) -> None:
     graph = MikadoGraph(tmp_path / "graph.db")
     with closing(sqlite3.connect(graph.db_path)) as conn:
         workflow = CoordinatorWorkflow(graph, conn)
         session = workflow.start_goal("Deliver result", "codex")
         task = graph.add_node("Implement", session.goal_id, files=("src/a.py",))
-        CoordinatorPlanning(graph, conn).record_plan(session, "plan-1", "accepted")
         group = workflow.create_group(
             session, "main", (task.id,), GroupWorkspace("/tmp/group-a", "group-a", "provider-a")
         )
@@ -64,13 +57,11 @@ def test_goal_plan_group_and_receipts_survive_reopen(tmp_path: Path) -> None:
     with closing(sqlite3.connect(graph.db_path)) as conn:
         links = links_for_session(conn, session.id)
         assert [(link.kind, link.entity_id) for link in links] == [
-            ("planning_decision", "plan-1"),
             ("execution_group", group.id),
             ("provider_session", "provider-a"),
             ("run", handoff.attempt.attempt_id),
         ]
         assert [event.kind for event in control_history(conn, session.id)] == [
-            "planning_decision",
             "execution_group",
             "run_transition",
             "run_transition",
@@ -176,54 +167,6 @@ def test_approval_action_is_queued_once_with_durable_receipt(tmp_path: Path) -> 
         )
         assert row == ("queued",)
         assert [event.kind for event in control_history(conn, session.id)] == ["approval"]
-    graph.close()
-
-
-class _UnavailableCrg:
-    def ensure_graph(self, _project_root: Path) -> None:
-        raise RuntimeError("unavailable")
-
-
-class _PlanningProcess:
-    def run_agent(
-        self, context_path: Path, command: str, project_root: Path
-    ) -> PlanningProcessResult:
-        _ = (context_path, command, project_root)
-        payload = {
-            "manifest_version": "milknado.plan.v2",
-            "goal": "Second goal",
-            "goal_summary": "Second goal",
-            "changes": [{"id": "c1", "path": "src/second.py", "description": "Second task"}],
-        }
-        return PlanningProcessResult(0, "```json\n" + json.dumps(payload) + "\n```")
-
-    def run_validation(
-        self, command: str, payload: dict[str, object], project_root: Path
-    ) -> PlanningProcessResult:
-        _ = (command, payload, project_root)
-        return PlanningProcessResult(0)
-
-
-def test_planner_attaches_manifest_to_reviewed_goal_not_first_root(tmp_path: Path) -> None:
-    graph = MikadoGraph(tmp_path / "graph.db")
-    with closing(sqlite3.connect(graph.db_path)) as conn:
-        workflow = CoordinatorWorkflow(graph, conn)
-        first = workflow.start_goal("First goal", "codex")
-        second = workflow.start_goal("Second goal", "codex")
-        planner = Planner(
-            graph,
-            cast(CrgPort, cast(object, _UnavailableCrg())),
-            "codex",
-            PlanningPorts(_PlanningProcess()),
-        )
-        proposal = workflow.plan_goal(second, planner, tmp_path, "plan-second")
-        assert proposal.status == "pending"
-        assert not any(node.kind is NodeKind.TASK for node in graph.get_all_nodes())
-        approved = workflow.decide_plan(second, planner, tmp_path, proposal.id, "accepted")
-        assert approved.status == "applied"
-        task = next(node for node in graph.get_all_nodes() if node.kind is NodeKind.TASK)
-        assert task.parent_id == second.goal_id
-        assert task.parent_id != first.goal_id
     graph.close()
 
 
@@ -422,59 +365,6 @@ def test_review_pauses_dispatch_and_reserved_launch(tmp_path: Path) -> None:
             _ = workflow.acknowledge_launch(session, handoff)
         node = graph.get_node(first.id)
         assert node is not None and node.status is NodeStatus.PENDING
-    graph.close()
-
-
-class _CountingPlanningProcess(_PlanningProcess):
-    def __init__(self) -> None:
-        self.calls: int = 0
-
-    @override
-    def run_agent(
-        self, context_path: Path, command: str, project_root: Path
-    ) -> PlanningProcessResult:
-        _ = (context_path, command, project_root)
-        self.calls += 1
-        payload = {
-            "manifest_version": "milknado.plan.v2",
-            "goal": "Goal",
-            "goal_summary": "Goal",
-            "changes": [
-                {
-                    "id": f"c{self.calls}",
-                    "path": f"src/plan-{self.calls}.py",
-                    "description": f"Task {self.calls}",
-                }
-            ],
-        }
-        return PlanningProcessResult(0, "```json\n" + json.dumps(payload) + "\n```")
-
-
-def test_planning_operations_reuse_proposals_without_applying(tmp_path: Path) -> None:
-    graph = MikadoGraph(tmp_path / "graph.db")
-    with closing(sqlite3.connect(graph.db_path)) as conn:
-        workflow = CoordinatorWorkflow(graph, conn)
-        session = workflow.start_goal("Goal", "codex")
-        process = _CountingPlanningProcess()
-        planner = Planner(
-            graph,
-            cast(CrgPort, cast(object, _UnavailableCrg())),
-            "codex",
-            PlanningPorts(process),
-        )
-        first = workflow.plan_goal(session, planner, tmp_path, "plan-1")
-        retried = workflow.plan_goal(session, planner, tmp_path, "plan-1")
-        second = workflow.plan_goal(session, planner, tmp_path, "plan-2")
-        assert first == retried
-        assert first.id != second.id
-        assert process.calls == 2
-        assert graph.get_children(session.goal_id) == []
-    with closing(sqlite3.connect(graph.db_path)) as reopened:
-        cached = CoordinatorWorkflow(graph, reopened).plan_goal(
-            session, planner, tmp_path, "plan-1"
-        )
-        assert cached == first
-        assert process.calls == 2
     graph.close()
 
 

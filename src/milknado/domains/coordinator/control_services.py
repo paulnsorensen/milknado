@@ -13,7 +13,6 @@ from milknado.domains.graph import (
     GoalReviewRecord,
     TaskAttempt,
 )
-from milknado.domains.planning import Planner
 
 
 class ReviewDecisionPort(Protocol):
@@ -67,7 +66,6 @@ class TurnRuntimePort(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class CoordinatorServices:
-    planner: Planner | None = None
     runtime_session: Callable[[str], ActionSession | None] | None = None
     recovery_runtime: RecoveryRuntime | None = None
     review_decision: ReviewDecisionPort | None = None

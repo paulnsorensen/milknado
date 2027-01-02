@@ -16,7 +16,6 @@ CORE_TABLES = {
     "coordinator_turn_events",
     "coordinator_dispatches",
     "coordinator_action_receipts",
-    "coordinator_plans",
 }
 CORE_INDEXES = {
     "idx_coordinator_events_session",

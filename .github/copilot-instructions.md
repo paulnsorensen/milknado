@@ -35,7 +35,7 @@ Follow vertical slice architecture:
 - Do not reach into another slice's internals — import from its public API
 - Core models stay pure: no ORM decorators, no framework imports, no I/O
 - `common/` is a leaf — it imports nothing from sibling domains
-- One-directional dependencies only; cross-slice translation lives in an explicit bridge module (e.g. `domains/planning/batching_bridge.py`), never inside the pure slice
+- One-directional dependencies only; cross-slice translation lives in an explicit bridge module, never inside the pure slice
 - Slice-boundary and layering contracts are enforced mechanically by import-linter (`lint-imports`, part of `just check-llm`); see `[tool.importlinter]` in `pyproject.toml`
 
 **Growth pattern:**
@@ -64,7 +64,7 @@ This project is pre-release. Do not add migration backfills, deprecation shims, 
 - **Test framework**: pytest (with `pytest-cov`)
 - **Lint + format**: Ruff (`--preview`)
 - **Task runner**: `just`
-- **Key libraries**: fastmcp, ortools (CP-SAT), typer, textual, tiktoken, pyyaml, rich, msgspec, code-review-graph
+- **Key libraries**: fastmcp, typer, textual, pyyaml, rich, msgspec
 - **Shape**: MCP server (`src/milknado/mcp/server.py`) and `milknado` CLI over domain slices under `src/milknado/domains/`
 
 ## Build, Test, and Lint Commands

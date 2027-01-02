@@ -26,8 +26,8 @@ be resolved at design time, not silently.
 
 Rough order: lock the distribution layout first, then replace the
 pid-proxy goal-claim model with a real coordinator-run entity, then build the
-bidirectional messaging that entity enables. Batching calibration runs
-independently against accumulated telemetry. On the adoption track, tmux lands
+bidirectional messaging that entity enables. Batching calibration was
+dropped on 2027-01-02 with the batch planner. On the adoption track, tmux lands
 first (no prereqs), interactive steering follows it, and zero-token supervision
 follows worker↔coordinator messaging.
 

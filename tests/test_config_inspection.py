@@ -153,12 +153,12 @@ def test_config_show_resolved_and_explain_are_json(xdg: Path, tmp_path: Path) ->
 def test_explain_attributes_inline_prompt_to_its_local_layer(tmp_path: Path) -> None:
     local = _write(
         tmp_path / "milknado.toml",
-        '[milknado]\n[milknado.prompts]\nplanning_prepend = "local prompt"\n',
+        '[milknado]\n[milknado.prompts]\nworker_brief_prepend = "local prompt"\n',
     )
 
     explained = explain_view(load_config_details(local))
 
-    assert explained["planning_prompt_prepend"] == {
+    assert explained["worker_brief_prepend"] == {
         "source": f"local:{local}",
         "value": "local prompt",
     }

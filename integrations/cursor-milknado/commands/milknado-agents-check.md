@@ -1,6 +1,6 @@
 ---
 name: milknado-agents-check
-description: Print resolved planning/execution commands and planning argv sample
+description: Print the resolved agent family and execution command
 ---
 
 # milknado agents check
@@ -9,4 +9,4 @@ description: Print resolved planning/execution commands and planning argv sample
 uv run milknado agents check --project-root .
 ```
 
-Use this after changing `agent_family`, `planning_agent`, or `execution_agent` in `milknado.toml`.
+Use this after changing `agent_family` or `execution_agent` in `milknado.toml`.

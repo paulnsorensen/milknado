@@ -10,8 +10,7 @@ children are `DONE`. Leaves run first; the root completes last.
 
 - `MikadoNode` — frozen dataclass. Identity is the autoincrement `id`. Carries
   `status`, `parent_id`, run-ownership fields (`run_id`, `pid`, `worktree_path`,
-  `branch_name`), batching fields (`oversized`, `batch_index`), timestamps, and
-  `kind`.
+  `branch_name`), timestamps, and `kind`.
 - `NodeStatus` — `PENDING | RUNNING | DONE | BLOCKED | FAILED`.
 - `NodeKind` — `ROADMAP | GOAL | TASK` (default `TASK`).
 - `MikadoEdge` — a `parent_id -> child_id` dependency.
@@ -21,7 +20,7 @@ children are `DONE`. Leaves run first; the root completes last.
 State lives in a SQLite db at `.milknado/milknado.db` (gitignored; force-add to
 carry across ephemeral containers). Tables: `nodes`, `edges` (composite PK,
 FKs to nodes, **no** `ON DELETE CASCADE`), `file_ownership` (node → owned file
-paths), `plan_state` (single-row spec hash), `batch_plans` (solver history),
+paths),
 `runs` (run lifecycle rows — replaced the `.milknado/runs/*.state.json`
 sidecars in PR #127, closes #100), and `run_messages` (append-only worker
 deposit channel, UNIQUE `(run_id, seq)` — closes #122). Forward-only
@@ -97,13 +96,14 @@ It adds no historical-data transformation or compatibility helper.
 Fresh-graph and reopen tests verify the column, required objects, and exact current schema version.[^pr518-schema-tests]
 Step 47 creates web command receipts without a session foreign key, so start commands can reserve receipts before sessions exist.
 Steps 48–49 add run verification fields.
-Step 50 creates coordinator plan proposals with a session foreign key, manifest, context path, revision, and status.[^pr520-current-schema]
+Steps 40 and 50 created the coordinator plan tables. They were retired with the planner on 2027-01-02.
+The ladder keeps the gaps; never reuse those two numbers. See the [removal decision](../history/planner-and-crg-removal.md).[^pr520-current-schema]
 These steps create current-schema objects. They do not transform older release data.
 
 Steps 51–52 create native turn-launch records and the unique active-scope index.
 Steps 53–54 add supervisor identity; steps 55–56 add turn and provider-session identities to journal events.
 Steps 57–59 add stream keys, references, and depths; step 60 indexes stream lookup.[^pr521-current-schema]
-The ladder retains steps 31–50 and creates current-schema objects before coordinator startup.
+The ladder retains steps 31–49, except retired step 40, and creates current-schema objects before coordinator startup.
 These steps add no old-data backfill, lazy schema creation, or release-compatibility transformation.[^pr521-current-schema]
 
 Step 61 creates the `task_attempts` ledger for bounded node attempts. It has one row for each logical attempt of a node.
@@ -118,7 +118,6 @@ Policy for retries lives in [[execution]] under "Bounded node attempts".
 Full graph persistence reset deletes coordinator receipts and execution-group dependencies before node rows.[^issue523-reset-order]
 `MikadoGraph.drop_all()` returns the pre-reset node count and retains the current schema.
 Explicit cleanup includes web command receipts and turn launches, which have no session foreign key.
-Deleting coordinator sessions also clears plan proposals through the existing cascade.[^issue523-reset-order]
 Group tasks, graph alternatives, and execution groups clear before nodes, including forked group references.
 
 Reset tests verify all coordinator tables, foreign keys before and after reset, schema after reopen, and command-ID reuse.[^issue523-reset-tests]
@@ -192,7 +191,7 @@ These modules take the shared SQLite connection and keep the facade within its e
 - **`_mutations.py`** — structural edits: subtree delete, field update, reparent,
   `would_create_cycle`.
 - **`_analytics_facade.py`** — `_AnalyticsFacade` mixin; pure pass-throughs to
-  `_persistence` for batch plans, completion durations, spec hash, dispatch time.
+  `_persistence` for completion durations and dispatch time.
 - **`_edge_facade.py`** — synchronized `add_edge`/`remove_edge` graph API over
   `_creation` transaction functions.
 - **`traversals.py`** — `walk_ancestors`, a leaf→root single-path walk.

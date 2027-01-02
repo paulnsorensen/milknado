@@ -2,6 +2,9 @@
 
 Date: 2026-07-19 · Status: accepted · Spec: adversarial-review-loops
 
+> **Update 2027-01-02:** Milknado removed its planner. The plan critic and the `plan_reviewer_agent` key no longer exist.
+> The node reviewer and the per-flavor `review_agent` key stay. The text below is the original record.
+
 ## Decision
 
 Milknado spawns plan-critic and node-reviewer subprocesses itself, from config (`plan_reviewer_agent`, per-flavor `review_agent`), rather than exposing verdict-injection MCP tools for a coordinator session to drive.

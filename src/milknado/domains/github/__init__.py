@@ -10,7 +10,6 @@ from milknado.domains.github.importer import GithubImportResult, import_github_r
 from milknado.domains.github.models import (
     GithubField,
     GithubFieldOption,
-    GithubIssue,
     GithubItem,
     GithubProject,
 )
@@ -22,7 +21,6 @@ __all__ = [
     "GithubField",
     "GithubFieldOption",
     "GithubImportResult",
-    "GithubIssue",
     "GithubItem",
     "GithubProject",
     "GithubProjectPort",

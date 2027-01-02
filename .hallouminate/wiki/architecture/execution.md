@@ -1,6 +1,6 @@
 # Execution & Dispatch — Parallel loops
 
-How a solved batch of ready Mikado nodes is dispatched into isolated git
+How a batch of ready Mikado nodes is dispatched into isolated git
 worktrees, run as parallel loops, and merged back. Two domains cooperate:
 `execution/` owns the per-node worktree lifecycle and terminal state machine;
 `dispatch/` owns subprocess workers, run-state rows, and node-status
@@ -9,9 +9,9 @@ reconciliation.
 ## What runs in parallel
 
 A "loop" is one node executing in its own worktree against a freshly
-generated `LOOP.md`. The batcher (`domains/batching`) groups ready nodes into
-batches that are safe to run together; within a batch each node is an
-independent loop. `get_dispatchable_nodes` checks readiness and file-ownership conflicts.
+generated `LOOP.md`. Each ready node is an independent loop.
+The user sets the order with prerequisite edges; no solver groups nodes (the batch solver was
+removed 2027-01-02). `get_dispatchable_nodes` checks readiness and file-ownership conflicts.
 The graph claim transaction enforces the shared project concurrency limit.
 CLI, detached, inline, and native dispatch use this same admission authority.
 One owned running task consumes one slot, even when it has parent and worker run records.
@@ -671,7 +671,7 @@ bugs #38/#39/#50 pointed at):
 > **Terminology caution.** "Family 3 / Family 4" is *our shorthand for the two
 > dispatch mechanisms*, not a code symbol. In the code, `family` means the
 > **agent vendor** — `claude` / `codex` / `gemini` / `cursor`
-> (`DEFAULT_PLANNING_AGENT_BY_FAMILY`, the `WORKER_ALLOWED_TOOLS` keys;
+> (`AGENT_FAMILIES`, the `WORKER_ALLOWED_TOOLS` keys;
 > `domains/common/agent_argv.py`). Don't conflate the two.
 
 - **Family 3 = single-shot headless worker** — `milknado_run_inline` (blocking,

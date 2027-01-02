@@ -271,7 +271,6 @@ def test_coordinator_operation_tables_exist_before_use_and_after_reopen(tmp_path
             expected = {
                 "coordinator_dispatches",
                 "coordinator_action_receipts",
-                "coordinator_plans",
             }
             assert expected <= tables
             for table in expected:

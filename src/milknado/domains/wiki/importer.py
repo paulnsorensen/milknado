@@ -2,8 +2,8 @@
 
 Seeds the goal layer only: one roadmap node and one goal node per `<goal>.md`,
 keyed by a deterministic `wiki_ref` so re-import is idempotent and the same files
-yield identical keys across separate dbs. Task decomposition stays a later step
-(the existing Planner), so no task nodes are created here.
+yield identical keys across separate dbs. Task decomposition is a separate,
+explicit step, so no task nodes are created here.
 """
 
 from __future__ import annotations

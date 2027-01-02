@@ -6,7 +6,6 @@ from milknado.domains.common.errors import (
     CompletionTimeout,
     InvalidTransition,
     LoopMarkdownWriteError,
-    MegaBatchAborted,
     MilknadoError,
     RebaseAbortError,
     TransientDispatchError,
@@ -112,16 +111,3 @@ class TestTransientDispatchError:
     def test_is_milknado_error(self) -> None:
         err = TransientDispatchError("transient")
         assert isinstance(err, MilknadoError)
-
-
-class TestMegaBatchAborted:
-    def test_message_includes_counts(self) -> None:
-        err = MegaBatchAborted(change_count=50, threshold=20)
-        msg = str(err)
-        assert "50" in msg
-        assert "20" in msg
-
-    def test_stores_attributes(self) -> None:
-        err = MegaBatchAborted(change_count=10, threshold=5)
-        assert err.change_count == 10
-        assert err.threshold == 5

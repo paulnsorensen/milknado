@@ -95,13 +95,6 @@ CREATE_ACTION_RECEIPTS = (
     "state TEXT NOT NULL, "
     "created_at TEXT NOT NULL)"
 )
-CREATE_PLANS = (
-    "CREATE TABLE IF NOT EXISTS coordinator_plans ("
-    "operation_id TEXT PRIMARY KEY, "
-    "session_id TEXT NOT NULL REFERENCES coordinator_sessions(id) ON DELETE CASCADE, "
-    "result_json TEXT)"
-)
-
 CREATE_PROVIDER_BINDINGS = (
     "CREATE TABLE IF NOT EXISTS coordinator_provider_bindings ("
     "coordinator_id TEXT NOT NULL REFERENCES coordinator_sessions(id) ON DELETE CASCADE, "
@@ -140,7 +133,6 @@ RESET_STATEMENTS = (
     "DELETE FROM coordinator_events",
     "DELETE FROM coordinator_dispatches",
     "DELETE FROM coordinator_action_receipts",
-    "DELETE FROM coordinator_plans",
     "DELETE FROM coordinator_sessions",
     "DELETE FROM coordinator_web_receipts",
     "DELETE FROM coordinator_turn_launches",
