@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 import typer
 
+from milknado.cli._agent_brief import AGENT_BRIEF
 from milknado.cli._helpers import (
     DEFAULT_PROJECT_ROOT,
     console,
@@ -79,6 +80,12 @@ def review(
         raise typer.Exit(code=1) from None
     finally:
         graph.close()
+
+
+@graph_app.command("brief")
+def brief() -> None:
+    """Print a short brief that teaches an agent how to claim, report, and hand over work."""
+    typer.echo(AGENT_BRIEF, nl=False)
 
 
 @graph_app.command("explain")
