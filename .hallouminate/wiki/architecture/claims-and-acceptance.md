@@ -67,11 +67,32 @@ A subtree close exempts only the nodes that the same call closes.
 An earlier result without an acceptance still blocks it.
 A rule without this exemption was rejected because it disables a subtree close on every decomposed node.
 
+## Leased claims for named owners
+
+`milknado_todo_claim(owner=..., request_key=...)` claims a node for an opaque owner identity, such as an environment ID plus a thread ID.[^lease]
+
+- **Retry**: the same owner and key return the same attempt and checkout. They never create a second attempt.
+- **Renew**: the same call renews the lease. A separate renew tool was rejected because a retry already proves the holder.
+- **Hold**: only a status change that names the attempt (`run_id`) is applied. This also covers a subtree close.
+- **Expiry**: an expired lease keeps its node. `milknado graph reclaim RUN_ID` frees it, and refuses a lease that has not expired.
+- **Independence**: the owner, or another run of that owner, cannot accept the attempt.
+
+A leased claim takes no goal-wide fence, so two owners can work sibling nodes under one goal.
+It still respects a goal that another owner claimed with `milknado_goal_claim`.
+
+A claim without an owner is unchanged: it takes the goal-wide fence and its process ID decides whether it is alive.
+The runner uses this path, so it works without a second program.
+Leases live in their own table, `node_claims`, because `task_attempts` counts the runner's retries and has no time limit.
+
+If a retry arrives while the first call still creates the checkout, it is refused.
+The alternative, to create the checkout again, could fail and end the first attempt.
+
 The design follows Beads, where one shared blocker predicate serves both claim and close.
 
 [^rule]: src/milknado/domains/graph/_prerequisite_sql.py.
 [^paths]: src/milknado/domains/graph/_goal_review_sql.py, `READY_NODE_PREDICATE`; `_transitions.py`, `claim_node` and `mark_terminal`; `_status.py`, `transition_status` and `mark_running`; `_group_policy.py`; tests/test_graph_blockers.py.
 [^late]: src/milknado/domains/graph/_status.py, `mark_terminal`; tests/test_graph_blockers.py, `test_prerequisite_added_mid_run_blocks_the_completion`.
 [^accept]: src/milknado/domains/graph/_prerequisite_sql.py, `satisfied`; `_acceptance.py`, `decide_attempt`; `_node_reviews.py`; tests/test_graph_acceptance.py.
+[^lease]: src/milknado/domains/graph/_leases.py; `_node_claims.py`; src/milknado/domains/common/claims.py; tests/test_graph_leases.py.
 
 See [graph](./graph.md) for the state machine and [execution](./execution.md) for dispatch.

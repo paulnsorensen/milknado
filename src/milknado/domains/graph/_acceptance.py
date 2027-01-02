@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import milknado.domains.graph._reads as _reads
 from milknado.domains.common import MikadoNode, NodeStatus
 from milknado.domains.common.readiness import AttemptReview
+from milknado.domains.graph._node_claims import same_owner
 from milknado.domains.graph._node_reviews import append_review, latest_review
 from milknado.domains.graph._pipeline import StatusPipeline
 from milknado.domains.graph._sqlite_rows import as_tuple, fetchone
@@ -44,7 +45,8 @@ def _assert_independent(conn: sqlite3.Connection, node: MikadoNode, reviewer: st
     own_run = fetchone(
         conn, "SELECT 1 FROM runs WHERE run_id = ? AND node_id = ?", (reviewer, node.id)
     )
-    if reviewer == node.run_id or own_run is not None:
+    same = reviewer == node.run_id or same_owner(conn, node.run_id, reviewer)
+    if same or own_run is not None:
         raise ValueError(
             f"reviewer {reviewer!r} did the work on node {node.id}; another run, another owner, "
             + f"or a human (milknado graph accept {node.id}) must decide"

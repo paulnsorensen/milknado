@@ -52,9 +52,11 @@ def milknado_todo_add(
 
 @mcp.tool()
 def milknado_todo_set_status(
-    node_id: int, status: TodoStatus, project_root: str = ""
+    node_id: int, status: TodoStatus, project_root: str = "", run_id: str = ""
 ) -> NodeSummary:
-    """Set todo status: pending | in_progress | blocked | done."""
+    """Set todo status: pending | in_progress | blocked | done.
+    run_id: the attempt that you hold; required while an owner holds the node on a lease.
+    """
     target = parse_todo_status(status)
     root = resolve_project_root(project_root or None)
     graph, _cfg = open_graph(root)
@@ -62,7 +64,7 @@ def milknado_todo_set_status(
         node = graph.get_node(node_id)
         if node is None:
             raise ValueError(f"node {node_id} not found")
-        _ = graph.set_todo_status(node.id, target)
+        _ = graph.set_todo_status(node.id, target, run_id)
         updated = graph.get_node(node_id)
         if updated is None:
             raise ValueError(f"node {node_id} not found after status update")

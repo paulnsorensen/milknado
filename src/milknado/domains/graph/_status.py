@@ -20,6 +20,7 @@ from milknado.domains.graph._blockers import (
     assert_unblocked,
     open_prerequisites,
 )
+from milknado.domains.graph._node_claims import assert_holder
 from milknado.domains.graph._pipeline import StatusPipeline
 from milknado.domains.graph._sqlite_rows import as_tuple as _values
 from milknado.domains.graph._sqlite_rows import fetchone
@@ -147,15 +148,20 @@ def mark_blocked(pipeline: StatusPipeline, conn: sqlite3.Connection, node_id: in
 
 
 def set_todo_status(
-    pipeline: StatusPipeline, conn: sqlite3.Connection, node_id: int, target: NodeStatus
+    pipeline: StatusPipeline,
+    conn: sqlite3.Connection,
+    node_id: int,
+    target: NodeStatus,
+    run_id: str = "",
 ) -> bool:
-    """Validate verification and transition before applying one facade request."""
+    """Validate the holder, verification, and transition before applying one facade request."""
     _ = conn.execute("BEGIN IMMEDIATE")
     with conn:
         node = _reads.get_node(conn, node_id)
         if node is None:
             raise ValueError(f"Node {node_id} not found")
         _reject_archived(conn, node_id)
+        assert_holder(conn, [node], run_id)
         if target is NodeStatus.DONE:
             validate_done_verification(conn, node_id, [node])
         validate_todo_status(node, target)
@@ -182,6 +188,7 @@ def set_subtree_status(
         )
         live = [node for node in ordered if node.archived_at is None]
         closing = NONE_CLOSING
+        assert_holder(conn, [n for n in live if n.status is not target], "")
         if target is NodeStatus.DONE:
             validate_done_verification(conn, root_id, live)
             closing = frozenset(n.id for n in live if n.status is not NodeStatus.DONE)

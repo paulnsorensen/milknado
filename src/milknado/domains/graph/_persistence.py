@@ -13,6 +13,7 @@ from typing import TypedDict, cast
 import milknado.domains.graph._coordinator_schema as _coordinator_schema
 import milknado.domains.graph._goal_review_schema as _goal_review_schema
 import milknado.domains.graph._group_schema as _group_schema
+import milknado.domains.graph._node_claims as _node_claims
 import milknado.domains.graph._node_reviews as _node_reviews
 import milknado.domains.graph._task_attempt_schema as _task_attempt_schema
 import milknado.domains.graph._worker_persistence as _worker_persistence
@@ -264,6 +265,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (62, "ALTER TABLE runs ADD COLUMN attempt_id TEXT REFERENCES task_attempts(attempt_id)"),
     *_task_attempt_schema.MIGRATIONS,
     *_node_reviews.MIGRATIONS,
+    *_node_claims.MIGRATIONS,
 ]
 
 SCHEMA_VERSION = max(version for version, _ in MIGRATIONS)

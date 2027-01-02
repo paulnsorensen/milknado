@@ -155,6 +155,26 @@ def accept(
         graph.close()
 
 
+@graph_app.command("reclaim")
+def reclaim(
+    run_id: Annotated[str, typer_argument(help="Attempt whose lease expired")],
+    project_root: Annotated[
+        Path, typer_option("--project-root", help="Project root directory")
+    ] = DEFAULT_PROJECT_ROOT,
+) -> None:
+    """Free the node of one named attempt after its lease expired."""
+    config, plugins = _load_or_default(project_root.resolve())
+    graph = _ensure_db(config, plugins)
+    try:
+        freed = graph.reclaim_expired(run_id)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
+    finally:
+        graph.close()
+    typer.echo(f"Reclaimed node {freed.node_id} from {freed.owner}; it is pending again.")
+
+
 @graph_app.command("archive")
 def archive(
     node_id: Annotated[int, typer_argument(help="Subtree root node ID")],
