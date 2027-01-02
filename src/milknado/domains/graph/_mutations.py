@@ -8,6 +8,7 @@ from typing import cast
 
 from milknado.domains.common import BUILTIN_FLAVORS, VALID_CHILD_KINDS, NodeKind, NodeStatus
 from milknado.domains.common.errors import ArchiveIneligible, InvalidContainment
+from milknado.domains.graph._creation import would_create_cycle
 from milknado.domains.graph._persistence import children_id_map, set_file_ownership
 from milknado.domains.graph._sqlite_rows import fetchall, fetchone
 
@@ -295,26 +296,6 @@ def edit_node(
             )
         if files is not None:
             set_file_ownership(conn, node_id, list(files), _in_transaction=True)
-
-
-def would_create_cycle(conn: sqlite3.Connection, parent_id: int, child_id: int) -> bool:
-    """True if edge parent_id->child_id would make child_id its own ancestor.
-
-    Walks ancestors of parent_id; reaching child_id means child_id already sits
-    above parent_id, so adding the edge closes a loop.
-    """
-    visited: set[int] = set()
-    stack = [parent_id]
-    while stack:
-        current = stack.pop()
-        if current == child_id:
-            return True
-        if current in visited:
-            continue
-        visited.add(current)
-        rows = fetchall(conn, "SELECT parent_id FROM edges WHERE child_id = ?", (current,))
-        stack.extend(cast(int, _values(row)[0]) for row in rows)
-    return False
 
 
 def reparent(conn: sqlite3.Connection, node_id: int, new_parent_id: int | None) -> None:

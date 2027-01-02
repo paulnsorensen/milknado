@@ -10,7 +10,7 @@ from typing import cast
 import milknado.domains.graph._creation as _creation
 from milknado.domains.common import MikadoNode, NodeSpec
 from milknado.domains.graph._command_persistence import get_capabilities
-from milknado.domains.graph._mutations import would_create_cycle
+from milknado.domains.graph._creation import would_create_cycle
 from milknado.domains.graph._persistence import row_to_node
 from milknado.domains.graph._sqlite_rows import as_tuple, fetchone
 
