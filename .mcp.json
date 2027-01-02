@@ -2,7 +2,7 @@
   "mcpServers": {
     "milknado": {
       "command": "uv",
-      "args": ["run", "milknado-mcp"],
+      "args": ["run", "--python", "3.13", "milknado-mcp"],
       "timeout": 1800000
     },
     "code-review-graph": {
