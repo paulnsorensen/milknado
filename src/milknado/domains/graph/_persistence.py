@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import sqlite3
-from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import TypedDict, cast
 
@@ -59,8 +57,6 @@ class _NodeRow(TypedDict):
     completed_at: str | None
     dispatched_at: str | None
     completion_duration_seconds: float | None  # noqa: V107 - TypedDict key, read via node[...] at row_to_node
-    oversized: int
-    batch_index: int | None
     kind: str
     flavor: str | None
     wiki_ref: str | None
@@ -74,16 +70,6 @@ class GithubBindAttempt(TypedDict):
     marker: str
     issue_url: str | None
     created_at: str
-
-
-class BatchPlanRecord(TypedDict):
-    id: int
-    created_at: str
-    solver_status: str
-    batch_count: int
-    oversized_count: int
-    max_spread: int
-    spread_report: list[dict[str, int | str]]
 
 
 _REQUIRED_NODE_COLUMNS = frozenset(
@@ -100,8 +86,6 @@ _REQUIRED_NODE_COLUMNS = frozenset(
         "completed_at",
         "dispatched_at",
         "completion_duration_seconds",
-        "oversized",
-        "batch_index",
         "kind",
         "flavor",
         "wiki_ref",
@@ -115,7 +99,8 @@ _REQUIRED_NODE_COLUMNS = frozenset(
 # Ordered (user_version, single-statement SQL) migrations, applied by migrate().
 # v1 is the create_tables schema; entries start at 2. Each statement must be a
 # single SQL statement — migrate() executes them inside one transaction, and
-# executescript() would COMMIT behind its back.
+# executescript() would COMMIT behind its back. Versions 40 and 50 created the retired
+# planner tables; never reuse those numbers.
 def _revision_trigger(name: str, event: str, table: str) -> str:
     return (
         f"CREATE TRIGGER IF NOT EXISTS {name} AFTER {event} ON {table} "
@@ -240,17 +225,9 @@ MIGRATIONS: list[tuple[int, str]] = [
     (37, _goal_review_schema.CREATE_REVIEW_OPERATION_INDEX),
     (38, _coordinator_schema.CREATE_DISPATCHES),
     (39, _coordinator_schema.CREATE_ACTION_RECEIPTS),
-    (40, _coordinator_schema.CREATE_PLANS),
     *_coordinator_schema.CORE_MIGRATIONS,
     (48, "ALTER TABLE runs ADD COLUMN verification_status TEXT"),
     (49, "ALTER TABLE runs ADD COLUMN verified_at TEXT"),
-    (
-        50,
-        "CREATE TABLE IF NOT EXISTS coordinator_plan_proposals ("
-        + "id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES coordinator_sessions(id) "
-        + "ON DELETE CASCADE, manifest_json TEXT NOT NULL, context_path TEXT NOT NULL, "
-        + "graph_revision INTEGER NOT NULL, status TEXT NOT NULL)",
-    ),
     (51, _coordinator_schema.CREATE_TURN_LAUNCHES),
     (52, _coordinator_schema.CREATE_ACTIVE_TURN_INDEX),
     (53, "ALTER TABLE coordinator_turn_launches ADD COLUMN supervisor_pid INTEGER"),
@@ -401,8 +378,6 @@ def create_tables(conn: sqlite3.Connection) -> None:
             completed_at TEXT,
             dispatched_at TEXT,
             completion_duration_seconds REAL,
-            oversized INTEGER NOT NULL DEFAULT 0,
-            batch_index INTEGER,
             kind TEXT NOT NULL DEFAULT 'task',
             flavor TEXT,
             wiki_ref TEXT,
@@ -432,20 +407,6 @@ def create_tables(conn: sqlite3.Connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_file_ownership_path
             ON file_ownership(file_path, node_id);
-        CREATE TABLE IF NOT EXISTS plan_state (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            spec_hash TEXT NOT NULL,
-            recorded_at TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS batch_plans (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            created_at TEXT NOT NULL,
-            solver_status TEXT NOT NULL,
-            batch_count INTEGER NOT NULL,
-            oversized_count INTEGER NOT NULL,
-            max_spread INTEGER NOT NULL,
-            spread_json TEXT NOT NULL
-        );
         CREATE TABLE IF NOT EXISTS runs (
             run_id          TEXT PRIMARY KEY,
             node_id         INTEGER NOT NULL REFERENCES nodes(id),
@@ -525,8 +486,6 @@ def row_to_node(row: sqlite3.Row) -> MikadoNode:
         completed_at=datetime.fromisoformat(completed_at) if completed_at else None,
         dispatched_at=datetime.fromisoformat(dispatched_at) if dispatched_at else None,
         archived_at=datetime.fromisoformat(archived_at) if archived_at else None,
-        oversized=bool(node["oversized"]),
-        batch_index=node["batch_index"],
         completion_duration_seconds=node["completion_duration_seconds"],
         kind=kind,
         flavor=flavor if kind == NodeKind.TASK else None,
@@ -565,34 +524,6 @@ def set_file_ownership(
 def get_file_ownership(conn: sqlite3.Connection, node_id: int) -> list[str]:
     rows = fetchall(conn, "SELECT file_path FROM file_ownership WHERE node_id = ?", (node_id,))
     return [cast(str, _as_tuple(row)[0]) for row in rows]
-
-
-def get_file_ownership_map(
-    conn: sqlite3.Connection, node_ids: Iterable[int] | None = None
-) -> dict[int, list[str]]:
-    """Return owned paths for the requested nodes from one candidate-set scan."""
-    if node_ids is None:
-        rows = fetchall(
-            conn, "SELECT node_id, file_path FROM file_ownership ORDER BY node_id, file_path"
-        )
-    else:
-        ids = list(dict.fromkeys(node_ids))
-        if not ids:
-            return {}
-        placeholders = ",".join("?" for _ in ids)
-        rows = fetchall(
-            conn,
-            "SELECT node_id, file_path FROM file_ownership "
-            + f"WHERE node_id IN ({placeholders}) ORDER BY node_id, file_path",
-            ids,
-        )
-    mapping: dict[int, list[str]] = {}
-    for row in rows:
-        values = _as_tuple(row)
-        node_id = cast(int, values[0])
-        file_path = cast(str, values[1])
-        mapping.setdefault(node_id, []).append(file_path)
-    return mapping
 
 
 def get_github_bind_attempt(conn: sqlite3.Connection, goal_id: int) -> GithubBindAttempt | None:
@@ -635,42 +566,6 @@ def clear_github_bind_attempt(conn: sqlite3.Connection, goal_id: int) -> None:
     conn.commit()
 
 
-def get_latest_batch_plan(conn: sqlite3.Connection) -> BatchPlanRecord | None:
-    row = fetchone(
-        conn,
-        "SELECT id, created_at, solver_status, batch_count, oversized_count, "
-        + "max_spread, spread_json FROM batch_plans ORDER BY id DESC LIMIT 1",
-    )
-    if row is None:
-        return None
-    values = _as_tuple(row)
-    return {
-        "id": cast(int, values[0]),
-        "created_at": cast(str, values[1]),
-        "solver_status": cast(str, values[2]),
-        "batch_count": cast(int, values[3]),
-        "oversized_count": cast(int, values[4]),
-        "max_spread": cast(int, values[5]),
-        "spread_report": cast(list[dict[str, int | str]], json.loads(cast(str, values[6]))),
-    }
-
-
-def set_spec_hash(conn: sqlite3.Connection, spec_hash: str) -> None:
-    now = datetime.now(UTC).isoformat()
-    _ = conn.execute(
-        "INSERT INTO plan_state (id, spec_hash, recorded_at) VALUES (1, ?, ?)"
-        + " ON CONFLICT(id) DO UPDATE SET spec_hash = excluded.spec_hash,"
-        + " recorded_at = excluded.recorded_at",
-        (spec_hash, now),
-    )
-    conn.commit()
-
-
-def get_spec_hash(conn: sqlite3.Connection) -> str | None:
-    row = fetchone(conn, "SELECT spec_hash FROM plan_state WHERE id = 1")
-    return cast(str, _as_tuple(row)[0]) if row else None
-
-
 def drop_all(conn: sqlite3.Connection) -> int:
     count_row = fetchone(conn, "SELECT COUNT(*) FROM nodes")
     if count_row is None:
@@ -693,8 +588,6 @@ def drop_all(conn: sqlite3.Connection) -> int:
         "DELETE FROM consumed_controller_capabilities",
         "DELETE FROM controller_master",
         "DELETE FROM nodes",
-        "DELETE FROM plan_state",
-        "DELETE FROM batch_plans",
     ):
         _ = conn.execute(statement)
     conn.commit()

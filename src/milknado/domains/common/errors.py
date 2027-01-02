@@ -89,16 +89,6 @@ class TransientDispatchError(MilknadoError):
     """Marker for errors that may be retried."""
 
 
-class MegaBatchAborted(MilknadoError):
-    def __init__(self, change_count: int, threshold: int) -> None:
-        self.change_count: int = change_count
-        self.threshold: int = threshold
-        super().__init__(
-            f"Mega-batch detected: {change_count} changes packed into a single batch "
-            + f"(threshold={threshold}). Narrow scope or pass --force-single-batch."
-        )
-
-
 class ArchiveIneligible(MilknadoError, ValueError):
     """Refusal to archive nodes that are not DONE or block other work."""
 

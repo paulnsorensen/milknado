@@ -28,7 +28,6 @@ _DEFAULT_DIAGNOSTIC_RETENTION = timedelta(days=7)
 
 _OPERATION_KINDS = frozenset(
     {
-        "planning_decision",
         "graph_revision",
         "approval",
         "run_transition",

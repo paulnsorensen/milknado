@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from pathlib import Path
 from typing import cast
 
 from milknado.domains.common import NodeKind, NodeSpec
@@ -18,8 +17,6 @@ from milknado.domains.coordinator.commands import (
 )
 from milknado.domains.coordinator.model import ControlEvent, CoordinatorSession
 from milknado.domains.coordinator.persistence import link_entity, start_coordinator
-from milknado.domains.coordinator.planning_workflow import CoordinatorPlanning
-from milknado.domains.coordinator.plans import PlanProposalRecord
 from milknado.domains.execution import NodeLoopOutcome
 from milknado.domains.graph import (
     ExecutionGroup,
@@ -29,7 +26,6 @@ from milknado.domains.graph import (
     MikadoGraph,
     TaskAttempt,
 )
-from milknado.domains.planning import Planner
 
 _logger = logging.getLogger(__name__)
 
@@ -41,7 +37,6 @@ class CoordinatorWorkflow:  # noqa: V102
         self._graph: MikadoGraph = graph
         self._conn: sqlite3.Connection = conn
         self._max_node_attempts: int = max_node_attempts
-        self._planning: CoordinatorPlanning = CoordinatorPlanning(graph, conn)
 
     def _event_once(self, session: CoordinatorSession, event: ControlEvent) -> None:
         record_control_once(self._conn, session.id, event)
@@ -79,21 +74,6 @@ class CoordinatorWorkflow:  # noqa: V102
             raise ValueError("provider must not be empty")
         goal = self._graph.add_node(description, spec=NodeSpec(kind=NodeKind.GOAL))
         return start_coordinator(self._conn, goal.id, provider)
-
-    def plan_goal(
-        self, session: CoordinatorSession, planner: Planner, project_root: Path, operation_id: str
-    ) -> PlanProposalRecord:
-        return self._planning.plan_goal(session, planner, project_root, operation_id)
-
-    def decide_plan(  # noqa: PLR0913 - approval needs session, planner, root, and decision
-        self,
-        session: CoordinatorSession,
-        planner: Planner,
-        project_root: Path,
-        proposal_id: str,
-        decision: str,
-    ) -> PlanProposalRecord:
-        return self._planning.decide_plan(session, planner, project_root, proposal_id, decision)
 
     def create_group(  # noqa: V105
         self,

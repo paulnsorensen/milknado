@@ -22,8 +22,6 @@ from milknado.cli.agents import agents_app
 from milknado.cli.config import config_app
 from milknado.cli.github_roadmap import github_roadmap_app
 from milknado.cli.graph import edge_app, graph_app
-from milknado.cli.plan import _derive_goal as _derive_goal  # re-export
-from milknado.cli.plan import plan
 from milknado.cli.roadmap import roadmap_app
 from milknado.cli.run import attach, run, watch
 from milknado.cli.tools import (
@@ -48,7 +46,7 @@ from milknado.domains.common import (
 
 ProjectRootArgument = Annotated[Path, typer_argument(help="Project root directory")]
 ProjectRootOption = Annotated[Path, typer_option("--project-root", help="Project root directory")]
-__all__ = ["_derive_goal", "app"]
+__all__ = ["app"]
 
 app = typer.Typer(name="milknado", help="Mikado execution engine")
 
@@ -60,7 +58,6 @@ _ = app.add_typer(plugin_app)
 _ = app.add_typer(tools_app)
 _ = app.add_typer(roadmap_app)
 _ = app.add_typer(github_roadmap_app)
-_ = app.command()(plan)
 for _command in (run, attach, watch, web, launch):
     _ = app.command()(_command)
 
@@ -148,12 +145,12 @@ def status(
     try:
         nodes = graph.get_all_nodes(include_archived=show_all)
         if not nodes:
-            message = "No nodes in graph. Run [bold]milknado plan[/bold] to start."
+            message = "No nodes in graph. Run [bold]milknado add-node[/bold] to start."
             if not show_all:
                 archived = graph.count_archived()
                 if archived:
                     message += f" ({archived} archived node(s) — use --all)"
-            console.print(message)
+            console.print(message, soft_wrap=True)
             return
 
         run_states, failures = _fetch_run_states(nodes)

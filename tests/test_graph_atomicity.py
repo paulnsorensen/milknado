@@ -446,10 +446,10 @@ def test_inherited_analytics_operations_hold_graph_lock(
 ) -> None:
     from milknado.domains.graph import _analytics_facade
 
-    def locked_get_spec_hash(_conn: sqlite3.Connection) -> str:
+    def locked_durations(_conn: sqlite3.Connection, _limit: int) -> list[float]:
         assert _lock_owned(graph_lock(graph))
-        return "locked"
+        return [1.5]
 
-    monkeypatch.setattr(_analytics_facade, "get_spec_hash", locked_get_spec_hash)
+    monkeypatch.setattr(_analytics_facade, "recent_completion_durations", locked_durations)
 
-    assert graph.get_spec_hash() == "locked"
+    assert graph.recent_completion_durations(1) == [1.5]

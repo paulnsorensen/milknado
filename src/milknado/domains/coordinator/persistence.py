@@ -16,7 +16,6 @@ from milknado.domains.graph import GoalReviewSubjectError, top_level_goal
 
 _LINK_KINDS = frozenset(
     {
-        "planning_decision",
         "graph_revision",
         "approval",
         "run",

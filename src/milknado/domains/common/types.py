@@ -68,8 +68,6 @@ class MikadoNode:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
     dispatched_at: datetime | None = None
-    oversized: bool = False
-    batch_index: int | None = None
     completion_duration_seconds: float | None = None  # noqa: V107 - SQLite persistence contract
     kind: NodeKind = NodeKind.TASK
     flavor: str | None = None
@@ -119,8 +117,6 @@ class NodeSpec:
     artifact_path: str | None = None
     prereqs: tuple[int, ...] = ()
     flavor_registry: frozenset[str] = BUILTIN_FLAVORS
-    oversized: bool = False
-    batch_index: int | None = None
 
 
 @dataclass(frozen=True)

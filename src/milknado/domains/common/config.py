@@ -10,11 +10,9 @@ from typing import TypeVar, cast
 import msgspec
 import tomli_w
 
-from milknado.domains.common._config_agents import resolve_agents
 from milknado.domains.common.agent_argv import (
-    DEFAULT_PLANNING_AGENT_BY_FAMILY,
+    AGENT_FAMILIES,
     resolve_execution_agent_command,
-    resolve_planning_agent_command,
     resolve_worker_tools,
     validate_worker_tool_sentinels,
 )
@@ -60,10 +58,6 @@ class MilknadoConfig(msgspec.Struct, frozen=True, kw_only=True):
     """Runtime config loaded from ``milknado.toml``."""
 
     agent_family: str = "claude"
-    planning_agent: str = "claude --model opus -p --dangerously-skip-permissions"
-    planning_validation_hook: str | None = None
-    plan_reviewer_agent: str | None = None
-    plan_review_max_rounds: int = 3
     execution_agent: str = resolve_execution_agent_command("claude")
     quality_gates: tuple[Gate, ...] | None = None
     worktree: bool = True
@@ -83,22 +77,19 @@ class MilknadoConfig(msgspec.Struct, frozen=True, kw_only=True):
     worker_tools: dict[str, tuple[str, ...]] = msgspec.field(default_factory=dict)
     flavors: dict[str, FlavorOverride] = msgspec.field(default_factory=dict)
     flavor_registry: frozenset[str] = msgspec.field(default_factory=lambda: BUILTIN_FLAVORS)
-    planning_prompt_prepend: str | None = None
     worker_brief_prepend: str | None = None
     commit_footer: str | None = None
     max_iterations: int = DEFAULT_MAX_ITERATIONS
 
 
-_PROMPT_PREPEND_SLOTS: tuple[str, ...] = ("planning_prepend", "worker_brief_prepend")
+_PROMPT_PREPEND_SLOTS: tuple[str, ...] = ("worker_brief_prepend",)
 
 
 class PromptsTable(msgspec.Struct, frozen=True, kw_only=True):
     """Schema for the ``[milknado.prompts]`` TOML table."""
 
-    planning_prepend: str | None = None  # noqa: V107 - read via getattr over _PROMPT_PREPEND_SLOTS
-    planning_prepend_path: str | None = None  # noqa: V107 - read via _PROMPT_PREPEND_SLOTS
     worker_brief_prepend: str | None = None
-    worker_brief_prepend_path: str | None = None  # noqa: V107 - read via _PROMPT_PREPEND_SLOTS
+    worker_brief_prepend_path: str | None = None
 
     def __post_init__(self) -> None:
         for slot in _PROMPT_PREPEND_SLOTS:
@@ -107,27 +98,16 @@ class PromptsTable(msgspec.Struct, frozen=True, kw_only=True):
                     f"[milknado.prompts] {slot} and {slot}_path are mutually exclusive"
                 )
 
-    def prepend(self, slot: str, project_root: Path) -> str | None:
-        """Return the inline text for one slot, or load it from its ``_path`` file."""
-        if slot == "planning_prepend":
-            inline = self.planning_prepend
-            path_value = self.planning_prepend_path
-        elif slot == "worker_brief_prepend":
-            inline = self.worker_brief_prepend
-            path_value = self.worker_brief_prepend_path
-        else:
-            raise ValueError(f"unknown prompt slot: {slot}")
-        if inline:
-            return inline.strip() or None
-        if not path_value:
+    def worker_brief(self, project_root: Path) -> str | None:
+        """Return the inline worker brief text, or load it from its ``_path`` file."""
+        if self.worker_brief_prepend:
+            return self.worker_brief_prepend.strip() or None
+        if not self.worker_brief_prepend_path:
             return None
-        resolved = resolve_project_path(
-            path_value,
-            project_root,
-            label=f"[milknado.prompts] {slot}_path",
-        )
+        label = "[milknado.prompts] worker_brief_prepend_path"
+        resolved = resolve_project_path(self.worker_brief_prepend_path, project_root, label=label)
         if not resolved.exists():
-            raise FileNotFoundError(f"[milknado.prompts] {slot}_path does not exist: {resolved}")
+            raise FileNotFoundError(f"{label} does not exist: {resolved}")
         return resolved.read_text(encoding="utf-8").strip() or None
 
 
@@ -149,11 +129,7 @@ class MilknadoSection(msgspec.Struct, frozen=True, kw_only=True):
     """Schema for the merged ``[milknado]`` TOML table, before derivation."""
 
     agent_family: str = "claude"
-    planning_agent: str | None = None
     execution_agent: str | None = None
-    planning_validation_hook: str | None = None
-    plan_reviewer_agent: str | None = None
-    plan_review_max_rounds: int = 3
     quality_gates: tuple[Gate, ...] | None = None
     worktree: bool = True
     worktree_pattern: str = "milknado-{node_id}-{slug}"
@@ -175,7 +151,6 @@ class MilknadoSection(msgspec.Struct, frozen=True, kw_only=True):
     flavor: dict[str, FlavorTable] = msgspec.field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        _ = validate_positive_int(self.plan_review_max_rounds, "[milknado] plan_review_max_rounds")
         _ = validate_positive_int(self.max_node_attempts, "[milknado] max_node_attempts")
         _ = validate_positive_int(self.host_worker_limit, "[milknado] host_worker_limit")
         _ = validate_positive_int(self.max_iterations, "[milknado] max_iterations")
@@ -223,11 +198,10 @@ def _normalize_flavor_entry(entry: object, name: str) -> object:
 def _validate_section_scalars(section: dict[str, object]) -> None:
     if "worktree" in section and not isinstance(section["worktree"], bool):
         raise msgspec.ValidationError("[milknado] worktree must be a boolean")
-    for key in ("commit_footer", "plan_reviewer_agent"):
-        value = section.get(key)
-        if value is not None and not isinstance(value, str):
-            raise msgspec.ValidationError(f"[milknado] {key} must be a string")
-    for key in ("plan_review_max_rounds", "max_node_attempts", "max_iterations"):
+    footer = section.get("commit_footer")
+    if footer is not None and not isinstance(footer, str):
+        raise msgspec.ValidationError("[milknado] commit_footer must be a string")
+    for key in ("max_node_attempts", "max_iterations"):
         if key in section:
             _ = validate_positive_int(section[key], f"[milknado] {key}")
 
@@ -238,8 +212,8 @@ def _normalize_section(raw: object) -> object:
         return raw
     normalized = dict(normalized)
     family = str(normalized.get("agent_family", "claude")).strip().lower()
-    if family not in DEFAULT_PLANNING_AGENT_BY_FAMILY:
-        allowed = ", ".join(sorted(DEFAULT_PLANNING_AGENT_BY_FAMILY))
+    if family not in AGENT_FAMILIES:
+        allowed = ", ".join(sorted(AGENT_FAMILIES))
         raise msgspec.ValidationError(f"Invalid agent_family. Expected one of: {allowed}")
     normalized["agent_family"] = family
     _validate_section_scalars(normalized)
@@ -247,8 +221,6 @@ def _normalize_section(raw: object) -> object:
         value = normalized.get(key)
         if value is not None and _as_table(value) is None:
             raise msgspec.ValidationError(f"[milknado.{key}] must be a table")
-    hook = normalized.get("planning_validation_hook")
-    normalized["planning_validation_hook"] = str(hook).strip() if hook else None
     for key in ("prompts", "worker", "flavor"):
         if normalized.get(key) is None:
             normalized[key] = {}
@@ -297,7 +269,6 @@ def decode_milknado_section(raw: object) -> MilknadoSection:
 def default_config(project_root: Path) -> MilknadoConfig:
     return MilknadoConfig(
         agent_family="claude",
-        planning_agent=resolve_planning_agent_command("claude"),
         execution_agent=resolve_execution_agent_command("claude"),
         project_root=project_root,
         db_path=project_root / ".milknado" / "milknado.db",
@@ -446,8 +417,6 @@ def _should_suppress_execution_agent(config: MilknadoConfig) -> bool:
 def _serialize_milknado_core(config: MilknadoConfig) -> dict[str, object]:
     milknado: dict[str, object] = {
         "agent_family": config.agent_family,
-        "planning_agent": config.planning_agent,
-        "planning_validation_hook": config.planning_validation_hook or "",
     }
     if not _should_suppress_execution_agent(config):
         milknado["execution_agent"] = config.execution_agent
@@ -467,25 +436,19 @@ def _serialize_milknado_core(config: MilknadoConfig) -> dict[str, object]:
             "protected_branches": list(config.protected_branches),
             "eta_sample_size": config.eta_sample_size,
             "max_iterations": config.max_iterations,
-            "plan_review_max_rounds": config.plan_review_max_rounds,
         }
     )
     if config.completion_timeout_seconds is not None:
         milknado["completion_timeout_seconds"] = config.completion_timeout_seconds
     if config.commit_footer is not None:
         milknado["commit_footer"] = config.commit_footer
-    if config.plan_reviewer_agent is not None:
-        milknado["plan_reviewer_agent"] = config.plan_reviewer_agent
     return milknado
 
 
 def _serialize_prompts(config: MilknadoConfig) -> dict[str, str]:
-    prompts: dict[str, str] = {}
-    if config.planning_prompt_prepend is not None:
-        prompts["planning_prepend"] = config.planning_prompt_prepend
-    if config.worker_brief_prepend is not None:
-        prompts["worker_brief_prepend"] = config.worker_brief_prepend
-    return prompts
+    if config.worker_brief_prepend is None:
+        return {}
+    return {"worker_brief_prepend": config.worker_brief_prepend}
 
 
 def _serialize_worker_tools(config: MilknadoConfig) -> dict[str, list[str]]:
@@ -546,7 +509,7 @@ def _absolutize_global_prompt_paths(global_raw: dict[str, object], base_dir: Pat
 
     Prompt paths are otherwise resolved in ``_build_config`` against the local
     project root (``path.parent``) after the layered merge, so a relative global
-    ``planning_prepend_path = "team.md"`` would wrongly look for the file next to
+    ``worker_brief_prepend_path = "team.md"`` would wrongly look for the file next to
     the project's ``milknado.toml`` instead of next to the global config. Rewrite
     them to absolute here, before the merge, so the global base dir is honoured.
     Non-string values are left untouched for the schema to reject.
@@ -625,15 +588,14 @@ def _build_config(raw: dict[str, object], *, project_root: Path) -> MilknadoConf
         name: table.to_override(name, project_root) for name, table in section.flavor.items()
     }
     _reject_omp_tool_translation(section, family)
-    planning_agent, execution_agent = resolve_agents(
-        family, section.planning_agent, section.execution_agent, section.worker.tools
+    family_tools = section.worker.tools.get(family)
+    execution_agent = resolve_execution_agent_command(
+        family,
+        execution_agent=section.execution_agent,
+        tools=resolve_worker_tools(family, family_tools) if family_tools is not None else None,
     )
     return MilknadoConfig(
         agent_family=family,
-        planning_agent=planning_agent,
-        planning_validation_hook=section.planning_validation_hook,
-        plan_reviewer_agent=section.plan_reviewer_agent,
-        plan_review_max_rounds=section.plan_review_max_rounds,
         execution_agent=execution_agent,
         quality_gates=section.quality_gates,
         worktree=section.worktree,
@@ -653,8 +615,7 @@ def _build_config(raw: dict[str, object], *, project_root: Path) -> MilknadoConf
         worker_tools=section.worker.tools,
         flavors=flavors,
         flavor_registry=BUILTIN_FLAVORS | flavors.keys(),
-        planning_prompt_prepend=section.prompts.prepend("planning_prepend", project_root),
-        worker_brief_prepend=section.prompts.prepend("worker_brief_prepend", project_root),
+        worker_brief_prepend=section.prompts.worker_brief(project_root),
         commit_footer=section.commit_footer,
         max_iterations=section.max_iterations,
     )

@@ -1,18 +1,4 @@
 commands:
-  - id: milknado-plan
-    title: milknado plan
-    cursor_description: Run milknado plan with a markdown spec (Mikado decomposition)
-    cursor_command: uv run milknado plan --spec specs/feature.md --project-root .
-    cursor_body_intro: Run from the project root where `milknado.toml` lives.
-    cursor_note: Replace `specs/feature.md` with your spec path. Ensure `milknado init` and `milknado index` have been run if this is a new tree.
-    gemini_file: milknado_plan.toml
-    gemini_description: Run milknado plan with a goal (Mikado decomposition).
-    gemini_heading: Milknado plan
-    gemini_prompt_body: |
-      Run `milknado plan` in the workspace:
-
-      !{uv run milknado plan --spec specs/feature.md}
-
   - id: milknado-run
     title: milknado run
     cursor_description: Run milknado parallel leaf execution (loops)
@@ -43,12 +29,12 @@ commands:
 
   - id: milknado-agents-check
     title: milknado agents check
-    cursor_description: Print resolved planning/execution commands and planning argv sample
+    cursor_description: Print the resolved agent family and execution command
     cursor_command: uv run milknado agents check --project-root .
     cursor_body_intro: ""
-    cursor_note: Use this after changing `agent_family`, `planning_agent`, or `execution_agent` in `milknado.toml`.
+    cursor_note: Use this after changing `agent_family` or `execution_agent` in `milknado.toml`.
     gemini_file: milknado_agents_check.toml
-    gemini_description: Print milknado planning/execution commands and planning argv sample.
+    gemini_description: Print the resolved milknado agent family and execution command.
     gemini_heading: Milknado agents check
     gemini_prompt_body: |
       !{uv run milknado agents check}

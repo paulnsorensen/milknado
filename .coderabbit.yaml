@@ -2,7 +2,6 @@ inheritance: true
 reviews:
   path_filters:
     - "src/**"
-    - "!src/milknado/_vendor/**"
     - "!src/milknado/web/static/**"
     - "tests/**"
     - "web/**"

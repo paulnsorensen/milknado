@@ -101,16 +101,14 @@ def insert_node(
     now = datetime.now(UTC).isoformat()
     cur = conn.execute(
         "INSERT INTO nodes "
-        + "(description, status, parent_id, created_at, oversized, batch_index, "
+        + "(description, status, parent_id, created_at, "
         + "kind, flavor, wiki_ref, github_ref, artifact_path) "
-        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             description,
             NodeStatus.PENDING.value,
             parent_id,
             now,
-            int(spec.oversized),
-            spec.batch_index,
             spec.kind.value,
             flavor,
             spec.wiki_ref,
@@ -181,28 +179,3 @@ def remove_edge(conn: sqlite3.Connection, parent_id: int, child_id: int) -> bool
             (parent_id, child_id),
         )
     return cursor.rowcount > 0
-
-
-def set_batch_metadata(
-    conn: sqlite3.Connection, node_id: int, oversized: bool, batch_index: int | None
-) -> None:
-    cur = conn.execute(
-        "UPDATE nodes SET oversized = ?, batch_index = ? WHERE id = ?",
-        (1 if oversized else 0, batch_index, node_id),
-    )
-    if cur.rowcount == 0:
-        raise ValueError(f"Node {node_id} not found")
-    conn.commit()
-
-
-def set_parent_id(conn: sqlite3.Connection, node_id: int, parent_id: int | None) -> None:
-    """Update parent_id without creating an edge (used by batching bridge)."""
-    with _transaction_owner(conn):
-        if parent_id is not None:
-            _ = _get_active_parent(conn, parent_id)
-        cur = conn.execute(
-            "UPDATE nodes SET parent_id = ? WHERE id = ?",
-            (parent_id, node_id),
-        )
-        if cur.rowcount == 0:
-            raise ValueError(f"Node {node_id} not found")

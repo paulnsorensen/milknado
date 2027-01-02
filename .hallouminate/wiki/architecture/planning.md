@@ -1,5 +1,9 @@
 # Planning Domain — Goal Decomposition & Manifest
 
+> **Retired 2027-01-02.** Milknado removed the planning slice, the `plan` command, and coordinator plan proposals.
+> Users now add tasks and prerequisites explicitly with `milknado_todo_add`.
+> The text below is history, and its source paths no longer exist. See the [removal decision](../history/planner-and-crg-removal.md).
+
 The planning slice (`src/milknado/domains/planning/`) turns a natural-language goal
 into a Mikado dependency graph. It drives a planning agent (subprocess), parses its
 output into a validated manifest, batches the changes, and writes the batches into the

@@ -10,7 +10,6 @@ from milknado.domains.graph._execution_groups import (
 from milknado.domains.graph._follow_up import FollowUpRequest, FollowUpSource
 from milknado.domains.graph._goal_review_scope import top_level_goal
 from milknado.domains.graph._group_binding import bind_execution_group_provider
-from milknado.domains.graph._plan_transaction import graph_revision
 from milknado.domains.graph._run_persistence import RunRecord
 from milknado.domains.graph._task_attempt_models import (
     FailureDisposition,
@@ -118,7 +117,6 @@ __all__ = [
     "GoalReviewSubjectError",
     "top_level_goal",
     "new_command_id",
-    "graph_revision",
     "ArtifactSnapshot",
     "GraphSnapshot",
     "NodeDetailResponse",

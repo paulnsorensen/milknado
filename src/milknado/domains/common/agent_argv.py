@@ -1,30 +1,15 @@
-"""Agent CLI argv helpers for planning (subprocess) and execution."""
+"""Agent CLI argv helpers for execution workers."""
 
 from __future__ import annotations
 
 import json
-import os
 import shlex
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
 
-from milknado.domains.common.subprocess_options import PlanningSubprocessOptions
-
-PLANNING_ALLOWED_TOOLS: Final[dict[str, tuple[str, ...]]] = {
-    "claude": ("Read", "Glob", "Grep"),
-    "gemini": ("read_file", "glob", "search_file_content"),
-    "omp": ("read", "grep", "glob", "lsp"),
-}
-
-DEFAULT_PLANNING_AGENT_BY_FAMILY: Final[dict[str, str]] = {
-    "claude": "claude --model opus -p",
-    "cursor": "cursor-agent --model opus -p",
-    "gemini": "gemini --model gemini-3.1-pro-preview -p",
-    "codex": "codex exec --model gpt-5.4 --sandbox read-only",
-    "omp": "omp -p",
-}
+AGENT_FAMILIES: Final[frozenset[str]] = frozenset({"claude", "codex", "cursor", "gemini", "omp"})
 
 # Per-family tool allowlists for deny-by-default execution workers. Families
 # without CLI-level tool restriction receive no host-shell capability here.
@@ -156,18 +141,6 @@ def _default_execution_command(family: str, tools: Sequence[str]) -> str:
     raise KeyError(family)
 
 
-def resolve_planning_agent_command(
-    family: str,
-    *,
-    planning_agent: str | None = None,
-) -> str:
-    """Return planning agent command for one-shot planning subprocess."""
-    override = (planning_agent or "").strip()
-    if override:
-        return override
-    return DEFAULT_PLANNING_AGENT_BY_FAMILY[family]
-
-
 def resolve_execution_agent_command(
     family: str,
     *,
@@ -184,126 +157,6 @@ def resolve_execution_agent_command(
         return override
     effective_tools = tuple(tools) if tools is not None else WORKER_ALLOWED_TOOLS.get(family, ())
     return _default_execution_command(family, effective_tools)
-
-
-def _replace_option(parts: list[str], option: str, value: str) -> None:
-    while option in parts:
-        index = parts.index(option)
-        del parts[index : index + 2]
-    parts.extend([option, value])
-
-
-def _allowlist_omp_planning_options(parts: list[str]) -> list[str]:
-    """Keep only the omp flags planning explicitly permits; drop every other token.
-
-    Allowlist, not denylist: an unrecognized flag (including one a repo-local
-    milknado.toml tries to add, e.g. --add-dir or --cwd) is dropped rather than
-    passed through, so planning cannot widen its own read-only sandbox.
-    """
-    value_options = {"--model", "--thinking", "--smol", "--slow", "--plan", "--max-time"}
-    kept = [parts[0]]
-    index = 1
-    while index < len(parts):
-        option = parts[index]
-        name = option.partition("=")[0]
-        if name in value_options:
-            if "=" in option:
-                kept.append(option)
-                index += 1
-            elif index + 1 < len(parts):
-                kept.extend(parts[index : index + 2])
-                index += 2
-            else:
-                index += 1
-        else:
-            index += 1
-    return kept
-
-
-def _sandbox_planning_argv(parts: list[str]) -> list[str]:
-    executable = parts[0] if parts else ""
-    # Non-allowlisted bare tokens receive this planning-specific error before the
-    # shared validator; wording is pinned by test_custom_agent_command.
-    if (
-        executable not in ALLOWED_WORKER_EXECUTABLES
-        and "/" not in executable
-        and "\\" not in executable
-    ):
-        raise ValueError(f"unsupported planning agent executable: {executable!r}")
-    validate_worker_argv(parts)
-    unsafe_flags = {
-        "--auto-approve",
-        "--dangerously-skip-permissions",
-        "--dangerously-bypass-approvals-and-sandbox",
-        "--full-auto",
-        "--yolo",
-    }
-    if executable != "omp":
-        parts = [part for part in parts if part not in unsafe_flags]
-    if executable == "claude":
-        _replace_option(parts, "--permission-mode", "plan")
-        _replace_option(parts, "--allowedTools", ",".join(PLANNING_ALLOWED_TOOLS["claude"]))
-    elif executable == "gemini":
-        _replace_option(parts, "--allowed-tools", ",".join(PLANNING_ALLOWED_TOOLS["gemini"]))
-    elif executable == "codex":
-        _replace_option(parts, "--sandbox", "read-only")
-    elif executable == "omp":
-        parts = _allowlist_omp_planning_options(parts)
-        parts.extend(
-            (
-                "-p",
-                "--no-session",
-                "--no-pty",
-                "--no-extensions",
-                "--no-skills",
-                "--no-rules",
-                "--mode",
-                "text",
-                "--tools",
-                ",".join(PLANNING_ALLOWED_TOOLS["omp"]),
-            )
-        )
-    else:
-        raise ValueError(f"{executable} cannot enforce read-only planning capabilities")
-    return parts
-
-
-def build_planning_subprocess(
-    context_path: Path,
-    planning_agent_command: str,
-    *,
-    allow_external_mcp: bool = False,
-    project_root: Path | None = None,
-) -> tuple[list[str], PlanningSubprocessOptions]:
-    """Build a read-only argv and minimal environment for one-shot planning."""
-    body = context_path.read_text(encoding="utf-8")
-    parts = shlex.split(planning_agent_command, posix=True)
-    if not parts:
-        parts = shlex.split(DEFAULT_PLANNING_AGENT_BY_FAMILY["claude"], posix=True)
-    parts = _sandbox_planning_argv(parts)
-    parts = [part for part in parts if part != "-"]
-    mcp_config = project_root / ".mcp.json" if project_root else None
-    if allow_external_mcp and mcp_config and mcp_config.exists():
-        parts.extend(["--mcp-config", str(mcp_config)])
-    if parts[0] != "omp":
-        parts.append("-")
-    extra: PlanningSubprocessOptions = {
-        "env": build_minimal_mcp_env(executable=parts[0]),
-        "input": body,
-        "text": True,
-    }
-    return parts, extra
-
-
-def build_minimal_mcp_env(*, executable: str | None = None) -> dict[str, str]:
-    """Return process essentials plus the OMP OpenRouter credential when needed.
-
-    Claude Code on macOS needs USER to read its OAuth login from the keychain.
-    """
-    allowed = ["HOME", "LANG", "LC_ALL", "LOGNAME", "PATH", "SYSTEMROOT", "TERM", "TMPDIR", "USER"]
-    if executable == "omp":
-        allowed.append("OPENROUTER_API_KEY")
-    return {key: os.environ[key] for key in allowed if key in os.environ}
 
 
 @dataclass(frozen=True)

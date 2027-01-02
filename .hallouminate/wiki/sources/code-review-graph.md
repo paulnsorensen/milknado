@@ -1,5 +1,8 @@
 # code-review-graph
 
+> **Retired 2027-01-02.** Milknado removed its CRG adapter and no longer depends on this package.
+> The text below is history, and its source paths no longer exist. See the [removal decision](../history/planner-and-crg-removal.md).
+
 code-review-graph is the PyPI package whose published metadata defines its released FastMCP dependency range.
 Publisher: PyPI. Source type: package metadata. Last verified: 2026-10-08.
 Canonical source: [code-review-graph](https://pypi.org/pypi/code-review-graph/2.3.9/json)

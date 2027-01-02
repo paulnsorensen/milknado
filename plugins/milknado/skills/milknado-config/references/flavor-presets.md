@@ -199,12 +199,12 @@ brief_prepend = "Research only — investigate and report; do not modify code."
 
 ## Family notes
 
-- **claude** — default execution `claude --model sonnet -p --allowedTools '<csv>'`;
-  default planning opus. `tools` allowlist is enforced. Tool names are MCP-prefixed
+- **claude** — default execution `claude --model sonnet -p --allowedTools '<csv>'`.
+  The `tools` allowlist is enforced. Tool names are MCP-prefixed
   (`mcp__serena__get_symbols_overview`, `mcp__serena__find_symbol`, …) plus host
   `Read`/`Edit`/`Write`/`Glob`/`Grep`/`MultiEdit`, `Bash(rtk:*)`, `WebSearch`.
-- **gemini** — default execution flash with `--allowed-tools`; planning
-  `gemini-3.1-pro-preview`. Allowlist enforced; tool names are **bare**
+- **gemini** — default execution flash with `--allowed-tools`.
+  Allowlist enforced; tool names are **bare**
   (`get_symbols_overview`, `find_symbol`, …) and shell is `ShellTool(<pattern>)`.
 - **cursor** — `cursor-agent --model sonnet -p`. **No** CLI tool allowlist
   (headless `--allowedTools` unsupported); a `tools` list is inert. Use

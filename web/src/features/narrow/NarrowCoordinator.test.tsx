@@ -12,16 +12,13 @@ const snapshot = {
   nodes: [{ id: 1, description: 'Narrow goal', status: 'pending', parent_id: null }],
   edges: [], runs: [], reviews: [], recovery: [], provider_turns: [], provider_bindings: [],
   capability_floor: {}, native_actions: [], unsupported_actions: [], events: [], cursor: 0,
-  proposals: [{ id: 'plan-1', status: 'pending', manifest: {
-    goal_summary: 'Narrow plan', changes: [{ id: 'change-1', path: 'src/goal.py', description: 'Apply goal' }],
-  } }],
 };
 
 describe('narrow coordinator', () => {
   beforeEach(() => { resetStore(); localStorage.clear(); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
-  it('mounts one cockpit for narrow intake and proposal approval', async () => {
+  it('mounts one cockpit for narrow intake and recovery', async () => {
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, options?: RequestInit) => {
       const url = String(input);
@@ -35,10 +32,9 @@ describe('narrow coordinator', () => {
     expect(await screen.findAllByRole('complementary', { name: 'Coordinator cockpit' })).toHaveLength(1);
     fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'Narrow goal' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start goal' }));
-    expect(await screen.findByRole('button', { name: 'Approve plan-1' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve plan-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Recover' }));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, options]) =>
-      String(url).endsWith('/commands') && String(options?.body).includes('"proposal_id":"plan-1"'))).toBe(true));
+      String(url).endsWith('/commands') && String(options?.body).includes('"kind":"recover"'))).toBe(true));
     expect(screen.getAllByRole('complementary', { name: 'Coordinator cockpit' })).toHaveLength(1);
   });
   it('keeps one cockpit in the wide layout', async () => {
@@ -112,7 +108,7 @@ describe('narrow coordinator', () => {
     const { result } = renderHook(() => useCoordinatorSession());
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) =>
       String(url).includes('session-a/snapshot'))).toBe(true));
-    act(() => { void result.current.send('plan_goal'); });
+    act(() => { void result.current.send('recover'); });
     act(() => { result.current.selectSession('session-b'); });
     await waitFor(() => expect(getState().coordinatorGraph?.nodes[0]?.description).toBe('Goal B'));
     await act(async () => {

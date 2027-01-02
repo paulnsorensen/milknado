@@ -1,5 +1,8 @@
 # Batching Domain — Parallel Batch Solver
 
+> **Retired 2027-01-02.** Milknado removed the batching slice, its solver, and the `milknado_plan_batches` tool.
+> The text below is history, and its source paths no longer exist. See the [removal decision](../history/planner-and-crg-removal.md).
+
 The batching slice (`src/milknado/domains/batching/`) takes a flat set of file-level
 `FileChange`s and partitions them into an ordered list of `Batch`es, where each batch is one
 loop execution context. Batches that don't depend on each other run in parallel; the

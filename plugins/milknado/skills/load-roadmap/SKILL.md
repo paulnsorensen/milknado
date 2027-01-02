@@ -6,14 +6,14 @@ description: >
   the roadmap into milknado", "seed milknado from the wiki", or "/load-roadmap".
   Calls milknado_roadmap_import to seed one roadmap node plus one goal node per
   goal file (deterministic wiki_ref keys, idempotent re-import, no task nodes),
-  then optionally kicks milknado_plan_batches to decompose goals into tasks. Do
+  then optionally adds task nodes with milknado_todo_add. Do
   NOT use to write execution results back to the wiki (that is /harvest) or to
   author a brand-new roadmap from scratch.
 ---
 
 # load-roadmap
 
-Pull a wiki roadmap into milknado and (optionally) decompose its goals into tasks.
+Pull a wiki roadmap into milknado and (optionally) add tasks below its goals.
 
 ## When to use
 
@@ -40,8 +40,11 @@ roadmap imported into two dbs yields the same keys and re-import is idempotent.
    prereqs from frontmatter, and stamps `created` into any goal file missing it.
    It seeds the **goal layer only** — no task nodes.
 3. Report the result: created / reused counts and the goal node ids.
-4. If the user wants execution to start, decompose a goal into tasks with
-   `milknado_plan_batches` (a separate step — import never creates task nodes).
+4. If the user wants execution to start, add each task below its goal with
+   `milknado_todo_add` (a separate step — import never creates task nodes). Set
+   `prereqs` to the node ids that must finish first and `files` to the files that
+   the task owns. Milknado does not derive tasks or order: its batch planner was
+   removed on 2027-01-02.
 
 ## Notes
 

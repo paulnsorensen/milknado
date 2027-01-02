@@ -2,22 +2,21 @@
 name: milknado
 description: >
   Mikado-method execution with milknado: dependency graphs, parallel loop
-  loops in worktrees, and code-review-graph context. Use when planning goals,
-  running autonomous loops, or inspecting graph state.
+  loops in worktrees. Use when adding goals and prerequisites, running
+  autonomous loops, or inspecting graph state.
 ---
 
 # Milknado
 
 ## When to use
 
-- Decomposing a goal into ordered work (`milknado plan`)
 - Running ready leaves as parallel agent loops (`milknado run`)
 - Inspecting node status or adding prerequisites (`milknado status`, `milknado add-node`)
 
 ## Configuration
 
-- `milknado.toml`: `agent_family` (`claude` | `cursor` | `gemini` | `codex`), plus optional `planning_agent` / `execution_agent` overrides.
-- Built-in family defaults use stdin for planning prompts and non-interactive print-mode binaries for execution.
+- `milknado.toml`: `agent_family` (`claude` | `cursor` | `gemini` | `codex`), plus an optional `execution_agent` override.
+- Built-in family defaults run non-interactive print-mode binaries.
 
 ## MCP
 

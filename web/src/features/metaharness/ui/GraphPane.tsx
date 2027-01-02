@@ -57,7 +57,7 @@ function Projects({ model }: { model: MhModel }): ReactElement {
       <button type="button" className="mh-new-goal" onClick={openGoalForm}>
         <Icon name="plus" size={14} />New goal
       </button>
-      {model.tree.roots.length === 0 && <p className="mh-faint">No goals yet. Start one here or with milknado plan.</p>}
+      {model.tree.roots.length === 0 && <p className="mh-faint">No goals yet. Start one here or with milknado add-node.</p>}
     </div>
   );
 }

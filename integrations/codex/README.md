@@ -21,7 +21,7 @@ For a **trusted** project, add `.codex/config.toml` (see example file in this di
 ## `milknado.toml`
 
 Set `agent_family = "codex"` for built-in defaults, then optionally override
-`planning_agent` and `execution_agent`. Run:
+`execution_agent`. Run:
 
 ```bash
 uv run milknado agents check --project-root .

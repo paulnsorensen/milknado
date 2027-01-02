@@ -37,13 +37,6 @@ class GithubField(_GithubModel, frozen=True, kw_only=True):
     options: tuple[GithubFieldOption, ...] = ()
 
 
-class GithubIssue(_GithubModel, frozen=True, kw_only=True):
-    title: str
-    body: str
-    url: NonEmptyString
-    number: int | None = None
-
-
 class GithubBindingConfig(_GithubModel, frozen=True, kw_only=True):
     github_repo: str
     github_project: str | None = None

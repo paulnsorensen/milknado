@@ -35,19 +35,6 @@ export interface Run {
   verification_status?: 'accepted' | 'rejected' | null;
   verified_at?: string | null;
 }
-export interface PlanProposal {
-  id: string;
-  status: string;
-  manifest: {
-    goal_summary: string;
-    changes: Array<{ id: string; path: string; description: string; depends_on?: string[] }>;
-    new_relationships?: Array<{
-      source_change_id: string;
-      dependant_change_id: string;
-      reason: string;
-    }>;
-  };
-}
 export interface Snapshot {
   session: { id: string; goal_id: number; provider: string };
   goal: Node;
@@ -55,7 +42,6 @@ export interface Snapshot {
   edges: Array<{ parent_id: number; child_id: number }>;
   runs: Run[];
   reviews: Review[];
-  proposals?: PlanProposal[];
   recovery: Record[];
   provider_turns: Array<{ provider_session_id: string; status: string }>;
   provider_bindings: Array<{ provider_session_id: string; scope_kind: string; scope_id: string }>;

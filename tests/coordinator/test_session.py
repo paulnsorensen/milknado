@@ -49,7 +49,6 @@ def test_session_identity_and_relationships_survive_reopen(tmp_path: Path) -> No
     with closing(_database(path)) as conn:
         session = start_coordinator(conn, 1, "claude")
         assert start_coordinator(conn, 1, "claude") == session
-        link_entity(conn, session.id, "planning_decision", "plan-1")
         link_entity(conn, session.id, "graph_revision", "3")
         link_entity(conn, session.id, "approval", "approval-1")
         link_entity(conn, session.id, "run", "run-1")
@@ -59,7 +58,6 @@ def test_session_identity_and_relationships_survive_reopen(tmp_path: Path) -> No
     with closing(sqlite3.connect(path)) as conn:
         assert get_coordinator(conn, session.id) == session
         assert [(link.kind, link.entity_id) for link in links_for_session(conn, session.id)] == [
-            ("planning_decision", "plan-1"),
             ("graph_revision", "3"),
             ("approval", "approval-1"),
             ("run", "run-1"),

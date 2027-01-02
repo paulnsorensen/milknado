@@ -18,7 +18,6 @@ from milknado.domains.coordinator.persistence import (
     links_for_session,
     provider_bindings_for_session,
 )
-from milknado.domains.coordinator.plans import PlanProposalRecord, list_proposals
 from milknado.domains.graph import (
     ExecutionGroup,
     GoalReviewRecord,
@@ -74,7 +73,6 @@ class CoordinatorSnapshot(msgspec.Struct, frozen=True):
     groups: tuple[ExecutionGroup, ...]
     runs: tuple[RunRecord, ...]
     reviews: tuple[GoalReviewRecord, ...]
-    proposals: tuple[PlanProposalRecord, ...]  # noqa: V107
     provider_bindings: tuple[ProviderBinding, ...]  # noqa: V107
     provider_turns: tuple[ProviderTurnState, ...]  # noqa: V107
     recovery: tuple[ControlRecord, ...]
@@ -162,7 +160,6 @@ def _project_snapshot(
             if link.kind == "approval"
             if (review := graph.get_goal_review(int(link.entity_id))) is not None
         ),
-        proposals=list_proposals(conn, session_id),
         provider_bindings=provider_bindings_for_session(conn, session_id),
         provider_turns=_turns(conn, session_id),
         recovery=recovery,

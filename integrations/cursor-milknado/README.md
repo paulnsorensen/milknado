@@ -13,7 +13,7 @@ Cursor plugin layout per [Plugins reference](https://cursor.com/docs/reference/p
 
 ## Commands
 
-Markdown commands under `commands/` wrap the Typer CLI (`plan`, `run`, `status`, `agents check`).
+Markdown commands under `commands/` wrap the Typer CLI (`run`, `status`, `agents check`).
 
 These files are generated from `integrations/spec/commands.yaml` via:
 

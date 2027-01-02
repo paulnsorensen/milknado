@@ -21,11 +21,9 @@ __all__ = [
     "Kind",
     "RunDict",
     "Response",
-    "BatchPlanResponse",
     "GraphNodeSummary",
     "GraphSummaryResponse",
     "NodeSummary",
-    "PlanApplyResponse",
     "TodoStatus",
     "build_run_dict",
     "mcp",
@@ -63,29 +61,6 @@ class GraphSummaryResponse(TypedDict):
     nodes: list[GraphNodeSummary]
 
 
-class BatchSummary(TypedDict):
-    index: int
-    change_ids: list[str]
-    depends_on: list[int]
-    oversized: bool
-
-
-class SpreadSummary(TypedDict):
-    symbol: dict[str, str]
-    spread: int
-
-
-class BatchPlanResponse(TypedDict):
-    batches: list[BatchSummary]
-    spread_report: list[SpreadSummary]
-    solver_status: str
-
-
-class PlanApplyResponse(TypedDict):
-    nodes_created: list[int]
-    graph_summary: GraphSummaryResponse
-
-
 class RunDict(TypedDict):
     """Canonical superset returned by run start, poll, list, and cancel tools."""
 
@@ -120,7 +95,7 @@ def build_run_dict(state: object) -> RunDict:
 mcp = FastMCP(
     "Milknado",
     instructions=(
-        "Mikado graph execution tools: graph CRUD, batch planning, worker dispatch, "
+        "Mikado graph execution tools: graph CRUD, worker dispatch, "
         "detached loop runs, run polling/cancel, and roadmap import/export. "
         "Set MILKNADO_PROJECT_ROOT or pass project_root to target a repo.\n\n"
         "Ephemeral cloud containers may be reclaimed on timeout. Before going idle, "

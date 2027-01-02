@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from milknado.domains.common.protocols import CrgPort, GitPort, LoopPort
+from milknado.domains.common.protocols import GitPort, LoopPort
 from milknado.domains.graph import MikadoGraph
 from tests.worker_fixtures import install_agent_guard, install_worker_stub
 from tests.worker_pool import free_core_workers
@@ -97,11 +97,6 @@ def graph(tmp_path: Path) -> Generator[MikadoGraph, None, None]:
 @pytest.fixture()
 def mock_git() -> MagicMock:
     return MagicMock(spec=GitPort)
-
-
-@pytest.fixture()
-def mock_crg() -> MagicMock:
-    return MagicMock(spec=CrgPort)
 
 
 @pytest.fixture()

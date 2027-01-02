@@ -6,17 +6,16 @@ one wraps a single external system and implements a `Protocol` ("port") defined 
 on the adapter — so the engine can be tested with fakes and the concrete subprocess/
 library calls stay quarantined in `src/milknado/adapters/`.
 
-The three ports and their adapters:
+The ports and their adapters:
 
 | Port (protocols.py) | Adapter | External system |
 |---|---|---|
 | `GitPort` | `git.GitAdapter` | `git` CLI + `mergiraf` |
 | `LoopPort` | `loop.LoopAdapter` | `milknado.loop` (vendored engine, subprocess agent loops) |
-| `CrgPort` | `crg.CrgAdapter` | `code-review-graph` library + CLI |
 
-Code intelligence is not a Milknado adapter boundary. Planning and execution agents inspect
-repository content through their own read/tool allowlists; Milknado consumes the resulting
-manifest and uses CRG only for graph topology.[^code-intelligence-boundary]
+Code intelligence is not a Milknado adapter boundary. Execution agents inspect repository
+content through their own tool allowlists.[^code-intelligence-boundary] Milknado had a `CrgPort`
+adapter for `code-review-graph` until 2027-01-02; see the [removal decision](../history/planner-and-crg-removal.md).
 
 ## git.py — GitPort
 
@@ -59,35 +58,18 @@ signal. This is where Milknado's parallel execution actually happens.
   (+ optional `<goal_delta>`) out of iteration text. The adapter reports facts through
   `VerifySpecResult.outcome`: `done` means verification passed, `gaps` means the agent
   found work, and `unavailable` means verification did not run. The run loop owns policy:
-  it completes the root for `done`, replans only `gaps`, and keeps the root pending
-  without replanning for `unavailable`. Timeouts, unparseable output, and agent failures
+  it completes the root for `done` and keeps the root pending for `gaps` and
+  `unavailable`. It reports the gaps; it does not replan (replanning was removed 2027-01-02). Timeouts, unparseable output, and agent failures
   remain explanatory `gaps`.[^verification-outcomes]
 - **`generate_loop_md`**: writes the per-node `loop.md` prompt (description,
   context, quality gates, the Mikado "register follow-ups rather than widen scope"
   instruction, and the completion-signal contract). An `OSError` becomes
   `LoopMarkdownWriteError` — fail-loud on a write the loop depends on.
 
-## crg.py — CrgPort
-
-Wraps `code-review-graph` for graph intelligence: impact radius, architecture
-overview, communities, flows, bridge/hub nodes. Uses the library directly
-(`GraphStore` + analysis functions) for queries, but the `build`/`update` graph
-operations shell out to the `code-review-graph` CLI via `_run_crg`.
-
-- **Lazy + cached store**: `_get_store` instantiates `GraphStore` once against
-  `.code-review-graph/graph.db`.
-- **`ensure_graph`** is the freshness gate: builds if the db is absent, runs `update`
-  if `_is_stale` (any source file mtime newer than the db). Staleness walks the tree
-  via `_walk_sources`, filtered by `_SOURCE_EXTENSIONS` and skipping `_SKIP_DIRS`
-  (vcs, caches, build dirs, `loops`).
-- **Failure mode**: `_run_crg` runs `check=True` and re-raises `CalledProcessError`
-  as a `RuntimeError` carrying exit code + stderr (finding #79) so callers can
-  surface *why* the build failed rather than a bare non-zero.
-
 ## Gotchas
 
 - Every adapter crosses an external process or library boundary; timed and error paths
-  matter. Git, CRG, and loop operations fail loud when the engine depends on them.
+  matter. Git and loop operations fail loud when the engine depends on them.
 - `LoopPort.create_run` / `get_run` / `list_runs` return `Any` — the loop
   run object is not typed at the port boundary.
 - `verify_spec` builds its own `RunManager` rather than reusing the adapter's, so its
@@ -96,5 +78,5 @@ operations shell out to the `code-review-graph` CLI via `_run_crg`.
 
 _Source: PR #423 cure · Updated: 2026-09-07 · Supersedes: prior fail-open missing-verifier behavior_
 
-[^code-intelligence-boundary]: `src/milknado/domains/planning/context.py:11-36`; `src/milknado/domains/common/agent_argv.py:13-74`
-[^verification-outcomes]: `src/milknado/domains/common/protocols.py:21-24`; `src/milknado/adapters/loop.py:207-213`; `src/milknado/domains/execution/run_loop/__init__.py:488-494`; PR #423.
+[^code-intelligence-boundary]: `src/milknado/domains/common/agent_argv.py` (`WORKER_ALLOWED_TOOLS`)
+[^verification-outcomes]: `src/milknado/domains/common/protocols.py:21-24`; `src/milknado/adapters/loop.py:207-213`; `src/milknado/domains/execution/run_loop/_verification.py` (`maybe_verify_spec`); PR #423.

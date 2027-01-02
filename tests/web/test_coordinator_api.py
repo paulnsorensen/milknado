@@ -10,12 +10,10 @@ from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from milknado.cli.web import _host_dependencies
-from milknado.domains.batching import BatchPlan
 from milknado.domains.common import CONTROLLER_MASTER_ENV, MilknadoConfig, SessionInput
 from milknado.domains.coordinator import CoordinatorControl, ProviderBinding
 from milknado.domains.coordinator.control_models import (
     DecideGoalReview,
-    PlanGoal,
     Recover,
     RequestGoalReview,
     RuntimeAction,
@@ -29,7 +27,6 @@ from milknado.domains.coordinator.recovery import (
     record_provider_turn,
 )
 from milknado.domains.graph import GoalReviewDecision, MikadoGraph
-from milknado.domains.planning import PlanChangeManifest, Planner, PlanProposal, PlanResult
 from milknado.web import LaunchToken, WebCommands, create_app
 from milknado.web.commands import GraphEditCommands
 from milknado.web.routes.coordinator import _events
@@ -66,79 +63,6 @@ def test_coordinator_routes_require_login_and_validate_cursor() -> None:
     assert client.get("/api/coordinators").json() == [
         {"id": "session-1", "description": "Deliver"}
     ]
-
-
-def test_plan_approval_api_requires_login_and_applies_once(tmp_path: Path) -> None:
-    class PlannerStub:
-        def propose(self, goal: str, project_root: Path, *, target_goal_id: int) -> PlanProposal:
-            assert (goal, project_root) == ("Deliver", tmp_path)
-            assert target_goal_id > 0
-            manifest = PlanChangeManifest("milknado.plan.v2", goal, goal, None, (), ())
-            return PlanProposal(manifest, tmp_path / "context.md")
-
-        def prepare_proposal(self, proposal: PlanProposal, project_root: Path) -> BatchPlan:
-            _ = (proposal, project_root)
-            return BatchPlan((), (), "OPTIMAL")
-
-        def apply_proposal(
-            self,
-            proposal: PlanProposal,
-            *,
-            target_goal_id: int,
-            prepared_plan: BatchPlan,
-        ) -> PlanResult:
-            _ = prepared_plan
-            _ = graph.add_node("Applied task", target_goal_id)
-            return PlanResult(True, 0, proposal.context_path, nodes_created=1)
-
-    graph = MikadoGraph(tmp_path / "graph.db")
-    control = CoordinatorControl(
-        graph, tmp_path, CoordinatorServices(planner=cast(Planner, cast(object, PlannerStub())))
-    )
-    login = LaunchToken("test-token")
-    client = TestClient(
-        create_app(FixtureSnapshotSource(), WebCommands(coordinator=control), login),
-        base_url="http://127.0.0.1",
-    )
-    start_body = {
-        "kind": "start_goal",
-        "command_id": "start",
-        "description": "Deliver",
-        "provider": "codex",
-    }
-    assert (
-        client.post("/api/coordinators/commands", json=start_body, headers=headers()).status_code
-        == 401
-    )
-    client.cookies.set(login.cookie_name, login.value)
-    session = client.post("/api/coordinators/commands", json=start_body, headers=headers()).json()[
-        "result"
-    ]
-    route = f"/api/coordinators/{session['id']}/commands"
-    proposed = client.post(
-        route, json={"kind": "plan_goal", "command_id": "plan-1"}, headers=headers()
-    )
-    assert proposed.status_code == 200
-    assert proposed.json()["result"]["status"] == "pending"
-    assert graph.get_children(session["goal_id"]) == []
-    decision = {
-        "kind": "decide_plan_proposal",
-        "command_id": "approve",
-        "proposal_id": "plan-1",
-        "decision": "accepted",
-    }
-    assert (
-        client.post(route, json=decision, headers=headers()).json()["result"]["status"]
-        == "applied"
-    )
-    assert len(graph.get_children(session["goal_id"])) == 1
-    decision["command_id"] = "approve-again"
-    assert (
-        client.post(route, json=decision, headers=headers()).json()["result"]["status"]
-        == "applied"
-    )
-    assert len(graph.get_children(session["goal_id"])) == 1
-    graph.close()
 
 
 def test_coordinator_stream_rejects_invalid_cursor_and_missing_session() -> None:
@@ -272,25 +196,13 @@ def test_live_stream_projects_review_transition(
     graph.close()
 
 
-def test_production_host_connects_planner_and_deferred_recovery(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    class PlannerStub:
-        def propose(self, goal: str, project_root: Path, *, target_goal_id: int) -> PlanProposal:
-            assert (goal, project_root) == ("Deliver", tmp_path)
-            assert target_goal_id > 0
-            manifest = PlanChangeManifest("milknado.plan.v2", goal, goal, None, (), ())
-            return PlanProposal(manifest, tmp_path / "context.md")
-
-    planner = PlannerStub()
-    monkeypatch.setattr("milknado.app.plan.build_planner", lambda *_: planner)
+def test_production_host_connects_deferred_recovery(tmp_path: Path) -> None:
     graph = MikadoGraph(tmp_path / "graph.db")
     config = MilknadoConfig(project_root=tmp_path, db_path=graph.db_path)
     dependencies = _host_dependencies(graph, config, tmp_path, (None, None))
     control = cast(CoordinatorControl, dependencies.coordinator)
     start = control.send_coordinator_command("", StartGoal("start", "Deliver", "codex"))
     session_id = cast(str, cast(dict[str, object], start.result)["id"])
-    assert control.send_coordinator_command(session_id, PlanGoal("plan")).status == "accepted"
     identity = ProviderIdentity("codex", "thread-1")
     with sqlite3.connect(graph.db_path) as conn:
         link_entity(conn, session_id, "provider_session", identity.session_id)

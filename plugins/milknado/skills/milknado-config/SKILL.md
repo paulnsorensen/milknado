@@ -11,8 +11,8 @@ description: >
   worker tools", "per-flavor agent config". Interviews for agent family, then
   per-flavor model/agent, tools, quality gates, and brief prepend; writes the
   tables and validates them with `milknado agents check` plus a flavor
-  resolution probe. Do NOT use for running graphs (milknado run) or planning
-  (milknado plan).
+  resolution probe. Do NOT use for running graphs (milknado run)
+  or editing them (milknado_todo_add).
 ---
 
 # milknado-config
@@ -28,8 +28,7 @@ validate.
 - The user is bootstrapping `milknado.toml` and wants more than the bare default.
 - The user asks "what knobs do flavors have" or "how do I make spikes faster".
 
-**Not for:** running the graph (`milknado run`), planning (`milknado plan`), or
-graph/node edits. This skill only writes config.
+**Not for:** running the graph (`milknado run`) or graph/node edits. This skill only writes config.
 
 ## The model in 60 seconds
 
@@ -52,7 +51,7 @@ Resolution precedence (per field — see `flavor_profile.py`):
 - **worktree**: flavor value if set → else `[milknado] worktree` (default `true`).
 
 `agent_family` is one of `claude | cursor | gemini | codex`; it picks the default
-planning + execution commands and (for `claude`/`gemini`) the tool allowlist.
+execution command and (for `claude`/`gemini`) the tool allowlist.
 
 ## Config location & layering
 
@@ -146,7 +145,7 @@ quality_gates = []
 After writing, confirm the file parses and the profiles resolve as intended:
 
 ```bash
-# Base resolution + that the file loads (family / planning / execution command):
+# Base resolution + that the file loads (family / execution command):
 milknado agents check
 
 # Per-flavor resolution probe — prints the resolved profile for every flavor:

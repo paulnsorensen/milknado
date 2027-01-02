@@ -1,5 +1,9 @@
 # OMP planning decision
 
+> **Retired 2027-01-02.** Milknado removed the planning subprocess, so no OMP planning adapter exists.
+> The OMP execution rule stays current: a project supplies its own `execution_agent`.
+> The text below is history, and its source paths no longer exist. See the [removal decision](../history/planner-and-crg-removal.md).
+
 Implement first-class OMP planning (#305); do not add raw agent-command passthrough (#283). The executable allowlist deliberately requires an exact bare command token, and every execution entrypoint validates it before spawning. Allowing an arbitrary command from project configuration would turn a repository-local `milknado.toml` into a direct host-process launch surface.[^1]
 
 OMP already has a concrete worker adapter: it forces JSON event mode, preserves OMP's positional prompt convention, and parses tool events. Planning should add the equivalent explicit adapter branch: normalize OMP to read-only `read,grep,glob,lsp`, allowlist the flags a project may keep, and keep normal planning stdin input/output semantics.[^2]

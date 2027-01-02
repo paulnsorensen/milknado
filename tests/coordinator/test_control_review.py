@@ -12,7 +12,6 @@ from milknado.domains.coordinator import ControlEvent, CoordinatorControl, Provi
 from milknado.domains.coordinator import projection as coordinator_projection
 from milknado.domains.coordinator.control_models import (
     DecideGoalReview,
-    PlanGoal,
     Recover,
     RequestGoalReview,
     StartGoal,
@@ -26,7 +25,6 @@ from milknado.domains.coordinator.recovery import (
     RecoveryRuntime,
 )
 from milknado.domains.graph import ExecutionGroup, GoalReviewDecision, MikadoGraph
-from milknado.domains.planning import PlanChangeManifest, Planner, PlanProposal
 
 
 def _session(control: CoordinatorControl) -> tuple[str, int]:
@@ -134,27 +132,6 @@ def test_projection_cursor_matches_node_state_across_external_commit(
     after = control.read_coordinator_snapshot(session_id, before.cursor)
     assert after.goal.description == "Changed"
     assert [event.entity_id for event in after.events] == ["change"]
-    graph.close()
-
-
-def test_plan_receipt_serializes_context_path_and_replays(tmp_path: Path) -> None:
-    class PlannerStub:
-        def propose(self, goal: str, project_root: Path, *, target_goal_id: int) -> PlanProposal:
-            assert (goal, project_root) == ("Deliver", tmp_path)
-            assert target_goal_id > 0
-            manifest = PlanChangeManifest("milknado.plan.v2", goal, goal, None, (), ())
-            return PlanProposal(manifest, tmp_path / "context.md")
-
-    graph = MikadoGraph(tmp_path / "graph.db")
-    control = CoordinatorControl(
-        graph, tmp_path, CoordinatorServices(planner=cast(Planner, cast(object, PlannerStub())))
-    )
-    session_id, _ = _session(control)
-    command = PlanGoal("plan")
-    first = control.send_coordinator_command(session_id, command)
-    assert first.status == "accepted"
-    assert cast(dict[str, object], first.result)["context_path"] == str(tmp_path / "context.md")
-    assert control.send_coordinator_command(session_id, command) == first
     graph.close()
 
 

@@ -9,13 +9,10 @@ description = "Mikado execution engine — decomposes goals into dependency grap
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
-    "code-review-graph>=2.3.9",
     "fastmcp>=3.4.8,<4",
     "typer>=0.27.2",
     "rich>=15.0.0",
     "pyyaml>=6.0.3",
-    "ortools>=9.15.6755",
-    "tiktoken>=0.14.0",
     "tomli-w>=1.2.0",
     "textual>=8.2.8",
     "typing-extensions>=4.16.0",
@@ -103,8 +100,6 @@ source_modules = [
     "milknado.web",
 ]
 forbidden_modules = [
-    "milknado.domains.batching._model",
-    "milknado.domains.batching._tarjan",
     "milknado.domains.dispatch._runstate",
     "milknado.domains.execution._context",
     "milknado.domains.execution.run_loop._completion",
@@ -165,8 +160,6 @@ max-statements = 40
 # remains selected globally; remove an entry when its owning module is simplified.
 "src/milknado/adapters/loop.py" = ["ANN401", "ARG002", "PLR0913"]
 "src/milknado/app/node.py" = ["ANN001", "B904", "PLR0913"]
-"src/milknado/app/plan.py" = ["PLR0913", "UP022"]
-"src/milknado/app/plan_batches.py" = ["BLE001", "PLR0913"]
 "src/milknado/app/project.py" = ["ANN201", "PTH117"]
 "src/milknado/app/rebalance.py" = ["B008", "BLE001"]
 "src/milknado/app/run.py" = ["B904", "BLE001", "PLR0913"]
@@ -177,11 +170,9 @@ max-statements = 40
 "src/milknado/cli/config.py" = ["PTH201"]
 "src/milknado/cli/github_roadmap.py" = ["PTH201"]
 "src/milknado/cli/graph.py" = ["PTH201"]
-"src/milknado/cli/plan.py" = ["ANN202", "PLR0913", "PTH201"]
 "src/milknado/cli/roadmap.py" = ["PTH201"]
 "src/milknado/cli/run.py" = ["PLR0915", "PTH201"]
 "src/milknado/cli/tools.py" = ["PTH201"]
-"src/milknado/domains/batching/solver.py" = ["PLR0913"]
 "src/milknado/domains/common/config.py" = ["ANN401", "PTH123", "PTH201"]
 "src/milknado/domains/common/config_view.py" = ["ANN401", "PLR0913"]
 "src/milknado/domains/common/errors.py" = ["ANN401"]
@@ -204,8 +195,6 @@ max-statements = 40
 "src/milknado/domains/graph/_run_persistence.py" = ["PLR0913"]
 "src/milknado/domains/graph/_status.py" = ["ARG001", "PLR0913"]
 "src/milknado/domains/graph/graph.py" = ["PLR0913", "SIM105"]
-"src/milknado/domains/planning/context.py" = ["BLE001", "PLR0913"]
-"src/milknado/domains/planning/planner.py" = ["BLE001", "PLR0913"]
 "src/milknado/domains/wiki/_locate.py" = ["PTH100", "PTH208", "SIM105"]
 "src/milknado/loop/_agent.py" = ["ANN401", "B009", "BLE001", "PLR0913", "PLR0915", "PTH105", "SIM102", "SIM105"]
 "src/milknado/loop/_run_types.py" = ["PTH201"]
@@ -217,7 +206,6 @@ max-statements = 40
 "src/milknado/mcp/todo_mutate.py" = ["ANN001", "PLR0913"]
 
 # Explicit baseline waivers for existing complexity findings; the PLR rules remain selected.
-"src/milknado/adapters/crg.py" = ["SIM110"]
 "src/milknado/adapters/git.py" = ["SIM102"]
 "src/milknado/domains/common/doctor.py" = ["BLE001"]
 "src/milknado/domains/graph/display.py" = ["ANN401"]
@@ -225,9 +213,6 @@ max-statements = 40
 "src/milknado/adapters/gh.py" = ["PLR0913"]
 "src/milknado/loop/_process_adapter.py" = ["ANN001", "PLR0913"]
 "src/milknado/app/loop.py" = ["ANN001", "PLR0913"]
-"src/milknado/domains/batching/_model.py" = ["PLR0913"]
-"src/milknado/domains/batching/_tarjan.py" = ["PLR0913"]
-"src/milknado/domains/batching/graph_build.py" = ["PLR0913"]
 "src/milknado/domains/dispatch/brief.py" = ["PLR0913"]
 "src/milknado/domains/dispatch/cancel.py" = ["ANN001", "PLR0913"]
 "src/milknado/domains/dispatch/tmux_run.py" = ["ANN001", "PLR0913"]
@@ -237,7 +222,6 @@ max-statements = 40
 "src/milknado/domains/graph/_creation.py" = ["PLR0913"]
 "src/milknado/domains/graph/_goal_claims.py" = ["ARG001", "PLR0913"]
 "src/milknado/domains/graph/_transitions.py" = ["PLR0913"]
-"src/milknado/domains/planning/batching_bridge.py" = ["PLR0913"]
 "src/milknado/domains/wiki/exporter.py" = ["PLR0913"]
 "src/milknado/domains/wiki/importer.py" = ["PLR0913"]
 "src/milknado/mcp/loop.py" = ["PLR0913"]
@@ -257,7 +241,6 @@ max-statements = 40
 "tests/test_mcp_loop.py" = ["PLR0913"]
 "tests/test_mcp_run_enhancements.py" = ["PLR0913"]
 "tests/test_mcp_server.py" = ["PLR0913"]
-"tests/test_planning.py" = ["E402", "PLR0913"]
 "tests/test_run_loop.py" = ["PLR0913"]
 [dependency-groups]
 dev = [
@@ -306,14 +289,13 @@ ignore_decorators = ["@*.command", "@mcp.tool", "@on", "@work"]
 # object's own base class inheritance can verify (Textual lifecycle overrides, class
 # attributes, App.sub_title) are owner-qualified in scripts/check_dead_code.py instead;
 # these remain here because acceptance would otherwise require inferring the runtime
-# type of an arbitrary expression (query_one() results, sqlite3 connections, ortools
-# solver parameters, ctypes structure fields) rather than a class's own declared base.
+# type of an arbitrary expression (query_one() results, sqlite3 connections, ctypes
+# structure fields) rather than a class's own declared base.
 ignore_names = [
     "disabled",             # Textual Widget attribute set via query_one(...).disabled
     "display",              # Textual Widget visibility set via query_one(...).display
     "border_title",         # Textual Widget attribute set via query_one(...).border_title
     "row_factory",          # sqlite3.Connection knob
-    "max_time_in_seconds",  # ortools CpSolver parameter
     "LimitFlags",           # Windows ctypes JOBOBJECT field
     "__getattr__",          # PEP 562 module hook called by the interpreter
 ]
@@ -330,8 +312,6 @@ allow = [
     "milknado.adapters.toolchain:SystemToolchainAdapter.machine",
     "milknado.adapters.toolchain:SystemToolchainAdapter.environment",
     "milknado.adapters.toolchain:SystemToolchainAdapter.home",
-    "milknado.domains.batching.weights:_configure_tiktoken_cache",
-    "milknado.domains.batching.weights:_get_encoder",
     "milknado.domains.graph._analytics_facade:_AnalyticsFacade._conn",
     "milknado.domains.graph._edge_facade:_EdgeFacade._conn",
     "milknado.domains.graph._pipeline:StatusMiddleware.before_status_change",
@@ -348,18 +328,15 @@ max_file_lines = 300
 "src/milknado/adapters/loop.py" = { max_lines = 458, reason = "Pre-existing adapter; keep its measured ceiling until the adapter slice is split. Bumped from 455 for the configurable review_timeout_seconds deadline on top of the fail-closed verify_spec change." }
 "src/milknado/adapters/git.py" = { max_lines = 365, reason = "Pre-existing Git adapter; keep its measured ceiling until the adapter slice is split." }
 "src/milknado/app/run.py" = { max_lines = 664, reason = "Pre-existing controller; keep its measured ceiling until execution orchestration is split. Bumped from 662 for the shared apply_runnable_root_exclusions helper used by both the CLI run path and the web run host." }
-"src/milknado/cli/__init__.py" = { max_lines = 328, reason = "Pre-existing CLI entry point; keep its measured ceiling until commands are split. Bumped from 326 for the doctor host pool report." }
-"src/milknado/domains/common/agent_argv.py" = { max_lines = 365, reason = "Pre-existing agent command boundary; keep its measured ceiling until command builders are split." }
 "src/milknado/domains/common/flavor_codec.py" = { max_lines = 304, reason = "Pre-existing flavor codec boundary; keep its measured ceiling until codec concerns are split. Bumped from 300 for the review_timeout_seconds field mirroring review_max_rounds." }
-"src/milknado/domains/common/config.py" = { max_lines = 695, reason = "Pre-existing config boundary; keep its measured ceiling until serialization is split. Bumped from 669 for the global-only host_worker_limit key, then to 695 for reading it independent of inherit_global." }
+"src/milknado/domains/common/config.py" = { max_lines = 621, reason = "Pre-existing config boundary; keep its measured ceiling until serialization is split. Bumped from 669 for the global-only host_worker_limit key, then to 695 for reading it independent of inherit_global." }
 "src/milknado/domains/dispatch/async_run.py" = { max_lines = 396, reason = "Pre-existing async dispatch boundary; keep its measured ceiling until lifecycle is split." }
 "src/milknado/domains/execution/executor.py" = { max_lines = 1529, reason = "Pre-existing execution controller; keep its measured ceiling until orchestration is split. Bumped from 1490 for host worker slot bookkeeping and its release-on-failure guards." }
 "src/milknado/domains/execution/run_loop/__init__.py" = { max_lines = 601, reason = "Pre-existing run loop boundary; keep its measured ceiling until phases are split. Bumped from 574 for the configurable review_timeout_seconds deadline and the capacity-deferred dispatch retry, then to 601 for the completion-timer reset on deferred admits." }
 "src/milknado/domains/graph/_mutations.py" = { max_lines = 356, reason = "Pre-existing graph mutation boundary; keep its measured ceiling until mutations are split. Bumped from 321 for the atomic edit_node mutation (web AC-12)." }
-"src/milknado/domains/graph/_persistence.py" = { max_lines = 759, reason = "Pre-existing graph persistence boundary; keep its measured ceiling until persistence concerns are split. Bumped from 757 for the single-owner runs.status constant (issue #329)." }
+"src/milknado/domains/graph/_persistence.py" = { max_lines = 651, reason = "Pre-existing graph persistence boundary; keep its measured ceiling until persistence concerns are split. Bumped from 757 for the single-owner runs.status constant (issue #329)." }
 "src/milknado/domains/graph/_status.py" = { max_lines = 342, reason = "Pre-existing graph status boundary; keep its measured ceiling until status transitions are split." }
 "src/milknado/domains/graph/graph.py" = { max_lines = 775, reason = "Pre-existing graph facade; keep its measured ceiling until the facade is split. Bumped from 756 for the atomic edit_node facade method (web AC-12)." }
-"src/milknado/domains/planning/manifest.py" = { max_lines = 349, reason = "Pre-existing planning manifest boundary; keep its measured ceiling until decoding is split." }
 "src/milknado/loop/_agent.py" = { max_lines = 1390, reason = "Pre-existing agent runner; keep its measured ceiling until process phases are split." }
 "src/milknado/loop/engine.py" = { max_lines = 706, reason = "Pre-existing loop engine; keep its measured ceiling until phases are split." }
 "src/milknado/mcp/todo_mutate.py" = { max_lines = 336, reason = "Pre-existing MCP mutation boundary; keep its measured ceiling until tool groups are split." }

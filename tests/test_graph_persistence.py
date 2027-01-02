@@ -1,4 +1,4 @@
-"""Tests for graph/_persistence.py — schema, row serialization, plan_state, drop_all."""
+"""Tests for graph/_persistence.py — schema, row serialization, drop_all."""
 
 from __future__ import annotations
 
@@ -26,9 +26,7 @@ from milknado.domains.graph import (
 from milknado.domains.graph._goal_claims import get_goal_claim
 from milknado.domains.graph._persistence import (
     create_tables,
-    get_spec_hash,
     set_dispatched_at,
-    set_spec_hash,
 )
 from tests.graph_helpers import graph_conn
 
@@ -60,8 +58,6 @@ class TestCreateTables:
             "nodes",
             "edges",
             "file_ownership",
-            "plan_state",
-            "batch_plans",
             "runs",
             "run_messages",
             "run_sessions",
@@ -160,38 +156,6 @@ class TestCreateTables:
         assert "USING COVERING INDEX idx_run_messages_result_latest" in plan
         assert "USE TEMP B-TREE" not in plan
 
-    def test_candidate_ownership_loader_deduplicates_and_ignores_missing(
-        self, conn: sqlite3.Connection
-    ) -> None:
-        _ = conn.executemany(
-            "INSERT INTO file_ownership (node_id, file_path) VALUES (?, ?)",
-            [(1, "a.py"), (2, "b.py")],
-        )
-        from milknado.domains.graph._persistence import get_file_ownership_map
-
-        assert get_file_ownership_map(conn, [1, 1, 999]) == {1: ["a.py"]}
-
-
-class TestPlanState:
-    def test_set_and_get_spec_hash(self, conn: sqlite3.Connection) -> None:
-        set_spec_hash(conn, "abc123")
-        assert get_spec_hash(conn) == "abc123"
-
-    def test_get_spec_hash_empty_returns_none(self, conn: sqlite3.Connection) -> None:
-        assert get_spec_hash(conn) is None
-
-    def test_set_spec_hash_upserts(self, conn: sqlite3.Connection) -> None:
-        set_spec_hash(conn, "first")
-        set_spec_hash(conn, "second")
-        assert get_spec_hash(conn) == "second"
-
-    def test_graph_set_get_spec_hash(self, graph: MikadoGraph) -> None:
-        graph.set_spec_hash("deadbeef")
-        assert graph.get_spec_hash() == "deadbeef"
-
-    def test_graph_get_spec_hash_none_before_set(self, graph: MikadoGraph) -> None:
-        assert graph.get_spec_hash() is None
-
 
 class TestDropAll:
     def test_drop_all_returns_node_count(self, graph: MikadoGraph) -> None:
@@ -204,11 +168,6 @@ class TestDropAll:
         _ = graph.add_node("node")
         _ = graph.drop_all()
         assert graph.get_all_nodes() == []
-
-    def test_drop_all_clears_plan_state(self, graph: MikadoGraph) -> None:
-        graph.set_spec_hash("abc")
-        _ = graph.drop_all()
-        assert graph.get_spec_hash() is None
 
     def test_drop_all_on_empty_returns_zero(self, graph: MikadoGraph) -> None:
         assert graph.drop_all() == 0

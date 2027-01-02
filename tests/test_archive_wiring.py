@@ -444,5 +444,5 @@ class TestCliStatusEmptyGraphHint:
         shown = runner.invoke(app, ["status", str(tmp_path)])
 
         assert shown.exit_code == 0
-        assert "No nodes in graph. Run milknado plan to start." in shown.output
+        assert "No nodes in graph. Run milknado add-node to start." in shown.output
         assert "archived" not in shown.output

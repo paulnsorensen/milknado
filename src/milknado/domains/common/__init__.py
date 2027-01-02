@@ -1,11 +1,9 @@
 from milknado.domains.common.agent_argv import (
     WORKER_ALLOWED_TOOLS,
     NodeAgentSession,
-    build_planning_subprocess,
     build_resume_command,
     capture_session_id,
     resolve_execution_agent_command,
-    resolve_planning_agent_command,
     resolve_worker_tools,
     validate_worker_argv,
 )
@@ -27,7 +25,6 @@ from milknado.domains.common.errors import (
     InvalidContainment,
     InvalidTransition,
     LoopMarkdownWriteError,
-    MegaBatchAborted,
     QualityGatesNotConfigured,
     RebaseAbortError,
     RunFenceLostError,
@@ -59,7 +56,6 @@ from milknado.domains.common.process import (
     pid_alive,
 )
 from milknado.domains.common.protocols import (
-    CrgPort,
     GitPort,
     GraphExecutionSnapshot,
     GraphReadPort,
@@ -81,7 +77,6 @@ from milknado.domains.common.session import (
     SessionView,
     normalize_session_event,
 )
-from milknado.domains.common.subprocess_options import PlanningSubprocessOptions
 from milknado.domains.common.toolchain import get_required_tool_status, install_missing_rust_tools
 from milknado.domains.common.types import (
     BUILTIN_FLAVORS,
@@ -104,14 +99,12 @@ __all__ = [
     "SessionInput",
     "SessionView",
     "normalize_session_event",
-    "resolve_planning_agent_command",
     "resolve_execution_agent_command",
     "validate_worker_argv",
     "ArchiveIneligible",
     "BUILTIN_FLAVORS",
     "Gate",
     "CompletionTimeout",
-    "CrgPort",
     "GitPort",
     "GitOperationError",
     "GraphExecutionSnapshot",
@@ -134,7 +127,6 @@ __all__ = [
     "PluginHook",
     "PluginMeta",
     "LoopPort",
-    "PlanningSubprocessOptions",
     "TerminalRunOutcome",
     "TerminalRunOutcome",
     "VALID_CHILD_KINDS",
@@ -172,7 +164,6 @@ __all__ = [
     "FlavorProfile",
     "resolve_worker_tools",
     "WORKER_ALLOWED_TOOLS",
-    "build_planning_subprocess",
     "deep_merge",
     "get_required_tool_status",
     "install_missing_rust_tools",
@@ -180,7 +171,6 @@ __all__ = [
     "render_report",
     "normalize_hint_paths",
     "UnlandedWorkError",
-    "MegaBatchAborted",
     "ProgressEvent",
     "ReviewResult",
     "RunHandle",

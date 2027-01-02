@@ -19,7 +19,6 @@ from milknado.adapters.gh import (
     gh_field_list,
     gh_issue_create,
     gh_issue_edit_body,
-    gh_issue_view,
     gh_item_add,
     gh_item_edit,
     gh_item_list,
@@ -27,7 +26,6 @@ from milknado.adapters.gh import (
 )
 from milknado.domains.github import (
     GithubField,
-    GithubIssue,
     GithubItem,
     GithubProject,
 )
@@ -206,33 +204,6 @@ class TestWrapperArgv:
         rec = wire("")
         gh_issue_edit_body("https://x/3", "new body")
         assert rec.calls[0][1:] == ["issue", "edit", "https://x/3", "--body", "new body"]
-
-    def test_issue_view_builds_argv_and_returns_typed_issue(
-        self, wire: Callable[[str], Recorder]
-    ) -> None:
-        rec = wire(
-            '{"title":"Bug","body":"Details","number":7,'
-            + '"url":"https://github.com/acme/app/issues/7"}'
-        )
-
-        issue = gh_issue_view("acme/app#7")
-
-        assert issue == GithubIssue(
-            title="Bug",
-            body="Details",
-            number=7,
-            url="https://github.com/acme/app/issues/7",
-        )
-        assert rec.calls == [
-            [
-                GH_BIN,
-                "issue",
-                "view",
-                "acme/app#7",
-                "--json",
-                "title,body,number,url",
-            ]
-        ]
 
 
 class TestZeroGraphql:

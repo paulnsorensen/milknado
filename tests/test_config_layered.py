@@ -222,22 +222,8 @@ def test_global_flavor_brief_path_resolves_against_global_dir(xdg: Path, tmp_pat
 # ── prompt prepends ───────────────────────────────────────────────────────────
 
 
-def test_planning_prompt_prepend_inline(tmp_path: Path) -> None:
-    local = _write(
-        tmp_path / "milknado.toml",
-        (
-            "[milknado]\n"
-            'agent_family = "claude"\n\n'
-            "[milknado.prompts]\n"
-            'planning_prepend = "team rule X"\n'
-        ),
-    )
-    cfg = load_config(local)
-    assert cfg.planning_prompt_prepend == "team rule X"
-
-
-def test_planning_prompt_prepend_path(tmp_path: Path) -> None:
-    extras = tmp_path / "planner-extras.md"
+def test_worker_brief_prepend_path(tmp_path: Path) -> None:
+    extras = tmp_path / "worker-extras.md"
     _ = extras.write_text("global team conventions\n", encoding="utf-8")
     local = _write(
         tmp_path / "milknado.toml",
@@ -245,11 +231,11 @@ def test_planning_prompt_prepend_path(tmp_path: Path) -> None:
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            'planning_prepend_path = "planner-extras.md"\n'
+            'worker_brief_prepend_path = "worker-extras.md"\n'
         ),
     )
     cfg = load_config(local)
-    assert cfg.planning_prompt_prepend == "global team conventions"
+    assert cfg.worker_brief_prepend == "global team conventions"
 
 
 def test_worker_brief_prepend_inline(tmp_path: Path) -> None:
@@ -273,8 +259,8 @@ def test_prompt_prepend_inline_and_path_mutually_exclusive(tmp_path: Path) -> No
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            'planning_prepend = "inline"\n'
-            'planning_prepend_path = "p.md"\n'
+            'worker_brief_prepend = "inline"\n'
+            'worker_brief_prepend_path = "p.md"\n'
         ),
     )
     with pytest.raises(ValueError, match="mutually exclusive"):
@@ -295,7 +281,7 @@ def test_prompt_prepend_path_missing_raises(tmp_path: Path) -> None:
         _ = load_config(local)
 
 
-@pytest.mark.parametrize("key", ("planning_prepend_path", "worker_brief_prepend_path"))
+@pytest.mark.parametrize("key", ("worker_brief_prepend_path", "worker_brief_prepend_path"))
 def test_local_prompt_path_cannot_escape_project_root(tmp_path: Path, key: str) -> None:
     absolute_outside = tmp_path.parent / "outside.md"
     local = _write(
@@ -374,8 +360,8 @@ def test_prompt_prepend_empty_string_plus_path_still_rejected(tmp_path: Path) ->
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            'planning_prepend = ""\n'
-            'planning_prepend_path = "p.md"\n'
+            'worker_brief_prepend = ""\n'
+            'worker_brief_prepend_path = "p.md"\n'
         ),
     )
     with pytest.raises(ValueError, match="mutually exclusive"):
@@ -383,7 +369,7 @@ def test_prompt_prepend_empty_string_plus_path_still_rejected(tmp_path: Path) ->
 
 
 def test_local_path_overrides_global_inline(xdg: Path, tmp_path: Path) -> None:
-    """A global ``planning_prepend`` plus a local ``planning_prepend_path``
+    """A global ``worker_brief_prepend`` plus a local ``worker_brief_prepend_path``
     should resolve to the local path's contents, not raise mutual-exclusion."""
     _ = _write(
         xdg / "milknado" / "milknado.toml",
@@ -391,7 +377,7 @@ def test_local_path_overrides_global_inline(xdg: Path, tmp_path: Path) -> None:
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            'planning_prepend = "global text"\n'
+            'worker_brief_prepend = "global text"\n'
         ),
     )
     extras = tmp_path / "local.md"
@@ -402,11 +388,11 @@ def test_local_path_overrides_global_inline(xdg: Path, tmp_path: Path) -> None:
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            'planning_prepend_path = "local.md"\n'
+            'worker_brief_prepend_path = "local.md"\n'
         ),
     )
     cfg = load_config(local)
-    assert cfg.planning_prompt_prepend == "local from path"
+    assert cfg.worker_brief_prepend == "local from path"
 
 
 def test_local_inline_overrides_global_path(xdg: Path, tmp_path: Path) -> None:
@@ -419,7 +405,7 @@ def test_local_inline_overrides_global_path(xdg: Path, tmp_path: Path) -> None:
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            f'planning_prepend_path = "{global_extras}"\n'
+            f'worker_brief_prepend_path = "{global_extras}"\n'
         ),
     )
     local = _write(
@@ -428,11 +414,11 @@ def test_local_inline_overrides_global_path(xdg: Path, tmp_path: Path) -> None:
             "[milknado]\n"
             'agent_family = "claude"\n\n'
             "[milknado.prompts]\n"
-            'planning_prepend = "local inline wins"\n'
+            'worker_brief_prepend = "local inline wins"\n'
         ),
     )
     cfg = load_config(local)
-    assert cfg.planning_prompt_prepend == "local inline wins"
+    assert cfg.worker_brief_prepend == "local inline wins"
 
 
 def test_worker_tools_scalar_string_rejected(tmp_path: Path) -> None:
@@ -575,7 +561,7 @@ def test_global_relative_prompt_path_resolves_against_global_dir(
     global_dir = xdg / "milknado"
     _ = _write(
         global_dir / "milknado.toml",
-        '[milknado.prompts]\nplanning_prepend_path = "team.md"\n',
+        '[milknado.prompts]\nworker_brief_prepend_path = "team.md"\n',
     )
     _ = (global_dir / "team.md").write_text("GLOBAL TEAM NOTE", encoding="utf-8")
     # A decoy with the same relative name in the project root: the buggy
@@ -583,7 +569,7 @@ def test_global_relative_prompt_path_resolves_against_global_dir(
     _ = (tmp_path / "team.md").write_text("LOCAL DECOY", encoding="utf-8")
     local = _write(tmp_path / "milknado.toml", '[milknado]\nagent_family = "claude"\n')
     cfg = load_config(local)
-    assert cfg.planning_prompt_prepend == "GLOBAL TEAM NOTE"
+    assert cfg.worker_brief_prepend == "GLOBAL TEAM NOTE"
 
 
 def test_prompt_inline_non_string_rejected(tmp_path: Path) -> None:
@@ -591,9 +577,9 @@ def test_prompt_inline_non_string_rejected(tmp_path: Path) -> None:
     stringified into garbage prompt text."""
     local = _write(
         tmp_path / "milknado.toml",
-        '[milknado]\nagent_family = "claude"\n\n[milknado.prompts]\nplanning_prepend = ["x"]\n',
+        '[milknado]\n[milknado.prompts]\nworker_brief_prepend = ["x"]\n',
     )
-    with pytest.raises(ValueError, match="planning_prepend must be a string"):
+    with pytest.raises(ValueError, match="worker_brief_prepend must be a string"):
         _ = load_config(local)
 
 

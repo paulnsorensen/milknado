@@ -101,7 +101,7 @@ describe('missing coordinator session', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
     expect(reads).toBe(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Propose plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(reads).toBe(3);
     expect(pollSignal?.aborted).toBe(true);

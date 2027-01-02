@@ -1,6 +1,5 @@
 [milknado]
 agent_family = "codex"
-planning_agent = "claude --model opus -p --dangerously-skip-permissions"
 # OMP's non-interactive worker command. Flavor profiles refine its tool scope.
 execution_agent = "omp -p --auto-approve --no-session --model openai-codex/gpt-5.6-luna --thinking xhigh"
 quality_gates = ['just check-llm']
