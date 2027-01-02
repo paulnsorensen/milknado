@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from milknado.adapters.loop import _build_loop_content  # pyright: ignore[reportPrivateUsage]
-from milknado.domains.common import NodeKind, NodeSpec
+from milknado.domains.common import NodeKind, NodeSpec, NodeStatus
 from milknado.domains.dispatch import render_brief
 from milknado.domains.graph import MikadoGraph
 from milknado.domains.planning.context import build_planning_context
@@ -123,6 +123,34 @@ def test_render_brief_omits_spec_section_when_absent(tmp_path: Path) -> None:
     finally:
         graph.close()
     assert "## Spec" not in brief
+
+
+def test_render_brief_separates_own_prerequisites_from_done_siblings(tmp_path: Path) -> None:
+    graph = MikadoGraph(tmp_path / "g.db")
+    try:
+        goal = graph.add_node("goal", spec=NodeSpec(kind=NodeKind.GOAL)).id
+        other = graph.add_node("other goal", spec=NodeSpec(kind=NodeKind.GOAL)).id
+        sibling = graph.add_node("done sibling", parent_id=goal).id
+        sibling_prereq = graph.add_node("done sibling prerequisite", parent_id=goal).id
+        external = graph.add_node("done external prerequisite", parent_id=other).id
+        undone = graph.add_node("undone prerequisite", parent_id=goal).id
+        task = graph.add_node(
+            "task",
+            parent_id=goal,
+            spec=NodeSpec(prereqs=(sibling_prereq, external, undone)),
+        ).id
+        for node_id in (sibling, sibling_prereq, external):
+            assert graph.set_todo_status(node_id, NodeStatus.DONE)
+        brief = render_brief(graph, task)
+    finally:
+        graph.close()
+    done = brief.split("## Prerequisites already done\n")[1].split("\n\n")[0].splitlines()
+    assert done == [
+        f"- [#{sibling_prereq}] done sibling prerequisite",
+        f"- [#{external}] done external prerequisite",
+    ]
+    siblings = brief.split("## Siblings already done\n")[1].split("\n\n")[0].splitlines()
+    assert siblings == [f"- [#{sibling}] done sibling"]
 
 
 def test_loop_wraps_the_same_rendered_brief_with_flavor_prepend(tmp_path: Path) -> None:

@@ -11,7 +11,7 @@ from typing_extensions import override
 
 import milknado.domains.graph._goal_review as _goal_review
 from milknado.domains.common import VALID_TRANSITIONS, NodeStatus
-from milknado.domains.common.errors import InvalidTransition
+from milknado.domains.common.errors import InvalidTransition, PrerequisitesIncomplete
 from milknado.domains.graph._goal_claims import release_goal_claim_on_terminal
 from milknado.domains.graph._goal_review_sql import (
     READY_NODE_ADMISSION_CTE,
@@ -19,7 +19,7 @@ from milknado.domains.graph._goal_review_sql import (
 )
 from milknado.domains.graph._group_reservation import claim_reservation_allows
 from milknado.domains.graph._owner_release import NO_OPEN_WORKERS as _NO_OPEN_WORKERS
-from milknado.domains.graph._sqlite_rows import fetchone
+from milknado.domains.graph._sqlite_rows import fetchall, fetchone
 
 _NO_OPEN_WORKERS_ALIASED = (
     "NOT EXISTS (SELECT 1 FROM run_workers AS w WHERE w.node_id = n.id AND w.ended_at IS NULL)"
@@ -174,6 +174,17 @@ class HostCapacityFull(ConcurrencyLimitReached):
         return f"host worker capacity is full ({self.running}/{self.limit})"
 
 
+def _assert_prerequisites_done(conn: sqlite3.Connection, node_id: int) -> None:
+    blocking = fetchall(
+        conn,
+        "SELECT c.id FROM edges e JOIN nodes c ON c.id = e.child_id "
+        + "WHERE e.parent_id = ? AND c.status != 'done' ORDER BY c.id",
+        (node_id,),
+    )
+    if blocking:
+        raise PrerequisitesIncomplete(node_id, tuple(cast(int, row[0]) for row in blocking))
+
+
 def claim_node(
     conn: sqlite3.Connection,
     node_id: int,
@@ -201,6 +212,7 @@ def claim_node(
             (node_id,),
         )
         if node is not None and node["kind"] == "task" and node["status"] in _CLAIMABLE:
+            _assert_prerequisites_done(conn, node_id)
             running = cast(
                 int,
                 conn.execute(

@@ -116,6 +116,7 @@ def milknado_todo_claim(
 ) -> Response:
     """Claim a task node for harness-session execution; spawn nothing.
 
+    Refuses a node with an undone prerequisite and names the blocking node ids.
     Atomically CAS-claims the node PENDING/FAILED/BLOCKED -> RUNNING, writes a
     status='running' runs row, and honors goal_claims subtree fencing. Worktree
     provisioning is per-node policy (ADR-005): `worktree=None` (default) uses

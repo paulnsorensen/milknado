@@ -242,6 +242,30 @@ class TestMoveNode:
         assert moved is not None
         assert moved.parent_id == mid.id
 
+    @pytest.mark.parametrize("to_root", [False, True])
+    def test_move_keeps_edges_of_other_dependents(self, graph: MikadoGraph, to_root: bool) -> None:
+        old_parent = graph.add_node("old")
+        new_parent = graph.add_node("new")
+        moved = graph.add_node("moved", parent_id=old_parent.id)
+        dependent = graph.add_node("dependent", spec=NodeSpec(prereqs=(moved.id,)))
+
+        graph.move_node(moved.id, None if to_root else new_parent.id)
+
+        assert [c.id for c in graph.get_children(dependent.id)] == [moved.id]
+        assert graph.get_children(old_parent.id) == []
+        with pytest.raises(ValueError, match="cycle"):
+            graph.move_node(dependent.id, moved.id)
+
+    def test_move_under_existing_dependent_keeps_one_edge(self, graph: MikadoGraph) -> None:
+        old_parent = graph.add_node("old")
+        moved = graph.add_node("moved", parent_id=old_parent.id)
+        dependent = graph.add_node("dependent", spec=NodeSpec(prereqs=(moved.id,)))
+
+        graph.move_node(moved.id, dependent.id)
+
+        assert [c.id for c in graph.get_children(dependent.id)] == [moved.id]
+        assert graph.get_children(old_parent.id) == []
+
 
 class TestAddEdge:
     def test_explicit_edge(self, graph: MikadoGraph) -> None:

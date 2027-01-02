@@ -23,10 +23,9 @@ from milknado.domains.common import (
 )
 from milknado.domains.common.errors import InvalidContainment
 from milknado.domains.common.types import DEFAULT_FLAVOR
-from milknado.domains.graph._mutations import would_create_cycle
 from milknado.domains.graph._persistence import row_to_node
 from milknado.domains.graph._reads import get_node
-from milknado.domains.graph._sqlite_rows import fetchone
+from milknado.domains.graph._sqlite_rows import as_tuple, fetchall, fetchone
 
 _logger = logging.getLogger(__name__)
 
@@ -121,6 +120,26 @@ def insert_node(
     if cur.lastrowid is None:
         raise RuntimeError("add_node INSERT did not return lastrowid")
     return cur.lastrowid
+
+
+def would_create_cycle(conn: sqlite3.Connection, parent_id: int, child_id: int) -> bool:
+    """True if edge parent_id->child_id would make child_id its own ancestor.
+
+    Walks ancestors of parent_id; reaching child_id means child_id already sits
+    above parent_id, so adding the edge closes a loop.
+    """
+    visited: set[int] = set()
+    stack = [parent_id]
+    while stack:
+        current = stack.pop()
+        if current == child_id:
+            return True
+        if current in visited:
+            continue
+        visited.add(current)
+        rows = fetchall(conn, "SELECT parent_id FROM edges WHERE child_id = ?", (current,))
+        stack.extend(cast(int, as_tuple(row)[0]) for row in rows)
+    return False
 
 
 def add_node(

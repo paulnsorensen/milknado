@@ -64,10 +64,19 @@ def _orientation_lines(node_id: int, orientation: WorkerOrientation) -> list[str
 
 
 def _done_prereqs(graph: GraphReadPort, node: MikadoNode) -> list[MikadoNode]:
+    return [p for p in graph.get_children(node.id) if p.status == NodeStatus.DONE]
+
+
+def _done_siblings(graph: GraphReadPort, node: MikadoNode) -> list[MikadoNode]:
+    """Done children of the same parent that are not prerequisites of the node."""
     if node.parent_id is None:
         return []
-    siblings = graph.get_children(node.parent_id)
-    return [s for s in siblings if s.id != node.id and s.status == NodeStatus.DONE]
+    excluded = {node.id, *(p.id for p in graph.get_children(node.id))}
+    return [
+        s
+        for s in graph.get_children(node.parent_id)
+        if s.parent_id == node.parent_id and s.id not in excluded and s.status == NodeStatus.DONE
+    ]
 
 
 def _format_goal_context(chain: list[MikadoNode]) -> list[str]:
@@ -122,11 +131,14 @@ def _resolve_spec_path(
 def _brief_header(
     labels: tuple[str, str],
     node: MikadoNode,
-    context: tuple[list[MikadoNode], list[MikadoNode]],
+    context: tuple[list[MikadoNode], list[MikadoNode], list[MikadoNode]],
     orientation: WorkerOrientation | None,
 ) -> list[str]:
-    """Render the heading; `labels` is (title_prefix, done_label), `context` is (chain, done)."""
-    (title_prefix, done_label), (chain, done) = labels, context
+    """Render the heading.
+
+    `labels` is (title_prefix, done_label), `context` is (chain, done, siblings).
+    """
+    (title_prefix, done_label), (chain, done, siblings) = labels, context
     lines = [f"# {title_prefix}: {node.description}", ""]
     if orientation is not None:
         lines.extend(_orientation_lines(node.id, orientation))
@@ -139,6 +151,10 @@ def _brief_header(
     else:
         lines.append("(none)")
     lines.append("")
+    if siblings:
+        lines.append("## Siblings already done")
+        lines.extend(f"- [#{s.id}] {s.description}" for s in siblings)
+        lines.append("")
     return lines
 
 
@@ -214,18 +230,18 @@ def render_brief(
     # walk_ancestors returns [node, parent, ..., root]; drop node itself, reverse to root-first
     ancestors = walk_ancestors(graph, node_id)
     chain = list(reversed(ancestors[1:]))
-    done = _done_prereqs(graph, node)
+    context = (chain, _done_prereqs(graph, node), _done_siblings(graph, node))
 
     if node.flavor == "review":
-        lines = _brief_header(("Review", "Work under review"), node, (chain, done), orientation)
+        lines = _brief_header(("Review", "Work under review"), node, context, orientation)
         return _finish_brief(lines, _REVIEW_INSTRUCTIONS, prepend, orientation)
     if node.flavor == "plate":
-        lines = _brief_header(("Plate", "Work to publish"), node, (chain, done), orientation)
+        lines = _brief_header(("Plate", "Work to publish"), node, context, orientation)
         return _finish_brief(lines, _PLATE_INSTRUCTIONS, prepend, orientation)
 
     files = graph.files.for_node(node_id)
     labels = ("Task", "Prerequisites already done")
-    lines = _brief_header(labels, node, (chain, done), orientation)
+    lines = _brief_header(labels, node, context, orientation)
 
     lines.append("## Relevant files")
     if files:
