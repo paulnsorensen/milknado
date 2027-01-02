@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from dataclasses import asdict
 
 from milknado.domains.common import MikadoNode, resolve_flavor_profile
 from milknado.domains.dispatch import render_brief
@@ -133,9 +134,11 @@ def milknado_todo_brief(node_id: int, project_root: str = "") -> Response:
 
 
 @mcp.tool()
-def milknado_get_node(node_id: int, project_root: str = "") -> Response:
+def milknado_get_node(node_id: int, explain: bool = False, project_root: str = "") -> Response:
     """Read one node by id: summary fields plus parent_id and prerequisite_ids.
 
+    explain=True adds `readiness`: why the node is not ready, each blocker with its
+    title and next command, and the nodes that this node unblocks.
     A node's prerequisites are its children (a node is ready once all children
     are done), so prerequisite_ids is the list of child ids.
     """
@@ -145,11 +148,14 @@ def milknado_get_node(node_id: int, project_root: str = "") -> Response:
         node = graph.get_node(node_id)
         if node is None:
             raise ValueError(f"node {node_id} not found")
-        return {
+        response: Response = {
             **node_to_summary(node),
             "parent_id": node.parent_id,
             "prerequisite_ids": [c.id for c in graph.get_children(node_id)],
         }
+        if explain:
+            response["readiness"] = asdict(graph.explain_readiness(node_id)[0])
+        return response
     finally:
         graph.close()
 

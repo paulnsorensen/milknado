@@ -200,10 +200,10 @@ def test_fork_remaps_internal_containment_and_detaches_external_parent(
     graph: MikadoGraph,
 ) -> None:
     outside = graph.add_node("outside")
-    parent = graph.add_node("parent", parent_id=outside.id)
-    child = graph.add_node("child", parent_id=parent.id)
     graph.mark_running(outside.id)
     graph.mark_done(outside.id)
+    parent = graph.add_node("parent", parent_id=outside.id)
+    child = graph.add_node("child", parent_id=parent.id)
     source = graph.groups.create("graph-a", (child.id, parent.id), _workspace("source"))
     fork = graph.groups.fork(source.id, _workspace("fork"))
     fork_child, fork_parent = graph.groups.tasks(fork.id)

@@ -1,6 +1,7 @@
 """SQL fragments shared by goal-review admission and ready-node queries."""
 
 from milknado.domains.common import NodeKind
+from milknado.domains.graph._prerequisite_sql import has_open_prerequisite
 
 READY_NODE_ADMISSION_CTE = """
 WITH RECURSIVE latest_reviews(goal_id, affected_node_ids, decision) AS (
@@ -39,14 +40,13 @@ DECOMPOSED_GOAL_FILTER = (
     + "OR EXISTS (SELECT 1 FROM nodes c WHERE c.parent_id = n.id))"
 )
 
-# Ready: unpaused, decomposed, and every prerequisite (outgoing edge child) is done.
+# Ready: unpaused, decomposed, and every prerequisite (outgoing edge child) is satisfied.
 READY_NODE_PREDICATE = (
     READY_NODE_ADMISSION_FILTER
     + " AND "
     + DECOMPOSED_GOAL_FILTER
-    + " AND EXISTS (SELECT 1 FROM edges i WHERE i.child_id = n.id)"
-    + " AND NOT EXISTS (SELECT 1 FROM edges e JOIN nodes c ON c.id = e.child_id "
-    + "WHERE e.parent_id = n.id AND c.status != 'done')"
+    + " AND EXISTS (SELECT 1 FROM edges i WHERE i.child_id = n.id) AND NOT "
+    + has_open_prerequisite("n.id")
 )
 
 __all__ = [

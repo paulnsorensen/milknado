@@ -15,6 +15,7 @@ import milknado.domains.graph._owner_release as _owner_release
 import milknado.domains.graph._reads as _reads
 import milknado.domains.graph._transitions as _transitions
 from milknado.domains.common import MikadoNode, NodeStatus
+from milknado.domains.graph._blockers import assert_unblocked, open_prerequisites
 from milknado.domains.graph._pipeline import StatusPipeline
 from milknado.domains.graph._sqlite_rows import as_tuple as _values
 from milknado.domains.graph._sqlite_rows import fetchone
@@ -63,6 +64,8 @@ def transition_status(
     if target is NodeStatus.RUNNING:
         _goal_review.assert_admitted(conn, node_id)
     _reject_archived(conn, node_id)
+    if target in (NodeStatus.RUNNING, NodeStatus.DONE):
+        assert_unblocked(conn, node_id)
     old = _reads.node_status(conn, node_id)
 
     def mutate() -> bool:
@@ -102,6 +105,7 @@ def mark_running(
 ) -> None:
     _goal_review.assert_admitted(conn, node_id)
     _reject_archived(conn, node_id)
+    assert_unblocked(conn, node_id)
     old = _reads.node_status(conn, node_id)
 
     def mutate() -> bool:
@@ -276,16 +280,30 @@ def mark_terminal(
     *,
     preserve_recovery: bool = False,
 ) -> bool:
-    """Write a terminal status (DONE/FAILED) gated on the run_id fence."""
+    """Write a terminal status (DONE/FAILED) gated on the run_id fence.
+
+    A prerequisite can appear while the run works. The finished node then becomes
+    BLOCKED instead of DONE, so nothing builds on it before the prerequisite is met.
+    """
 
     def mutate() -> bool:
         return _transitions.mark_terminal(
             conn, node_id, run_id, status, preserve_recovery=preserve_recovery
         )
 
-    return pipeline.run(
+    wrote = pipeline.run(
         lambda nid: _reads.get_node(conn, nid), node_id, NodeStatus.RUNNING, status, mutate
     )
+    if wrote or status is not NodeStatus.DONE:
+        return wrote
+    if not (blockers := open_prerequisites(conn, node_id)):
+        return False
+    _logger.warning(
+        "node %d finished behind open prerequisites %s; blocked instead of done",
+        node_id,
+        [blocker.node_id for blocker in blockers],
+    )
+    return mark_blocked_fenced(pipeline, conn, node_id, run_id)
 
 
 def mark_blocked_fenced(

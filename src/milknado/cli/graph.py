@@ -80,6 +80,36 @@ def review(
         graph.close()
 
 
+@graph_app.command("explain")
+def explain(
+    node_id: Annotated[
+        int | None, typer_argument(help="Node ID; omit it to explain every open node")
+    ] = None,
+    project_root: Annotated[
+        Path, typer_option("--project-root", help="Project root directory")
+    ] = DEFAULT_PROJECT_ROOT,
+) -> None:
+    """Say why a node is not ready, what blocks it, and which command to run next."""
+    config, plugins = _load_or_default(project_root.resolve())
+    graph = _ensure_db(config, plugins)
+    try:
+        report = graph.explain_readiness(node_id)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
+    finally:
+        graph.close()
+    for entry in report:
+        typer.echo(f"[{entry.node_id}] {entry.title}: {entry.reason}")
+        for blocker in entry.blockers:
+            typer.echo(f"    blocked by [{blocker.node_id}] {blocker.title} ({blocker.state})")
+            typer.echo(f"        next: {blocker.next_command}")
+        if entry.unblocks:
+            typer.echo(f"    unblocks: {', '.join(map(str, entry.unblocks))}")
+        if not entry.blockers:
+            typer.echo(f"    next: {entry.next_command}")
+
+
 @graph_app.command("archive")
 def archive(
     node_id: Annotated[int, typer_argument(help="Subtree root node ID")],

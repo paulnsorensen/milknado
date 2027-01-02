@@ -54,7 +54,7 @@ def test_nested_tasks_are_walked(graph: MikadoGraph) -> None:
     goal_id = _goal(graph)
     parent = graph.add_node("t1", parent_id=goal_id, spec=NodeSpec(kind=NodeKind.TASK))
     child = graph.add_node("t1a", parent_id=parent.id, spec=NodeSpec(kind=NodeKind.TASK))
-    for tid in (parent.id, child.id):
+    for tid in (child.id, parent.id):
         graph.mark_running(tid)
         graph.mark_done(tid)
     goal = graph.get_node(goal_id)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from milknado.domains.common.readiness import Blocker
 from milknado.domains.common.types import NodeStatus
 
 
@@ -86,9 +87,14 @@ class InvalidTransition(MilknadoError, ValueError):
 
 
 class PrerequisitesIncomplete(MilknadoError, ValueError):
-    def __init__(self, node_id: int, blocking_ids: tuple[int, ...]) -> None:
-        ids_str = ", ".join(str(blocking_id) for blocking_id in blocking_ids)
-        super().__init__(f"node {node_id} has incomplete prerequisites: {ids_str}")
+    def __init__(self, node_id: int, blockers: tuple[Blocker, ...]) -> None:
+        self.node_id: int = node_id
+        self.blockers: tuple[Blocker, ...] = blockers
+        named = "; ".join(f"{item.node_id} {item.title!r} ({item.state})" for item in blockers)
+        super().__init__(
+            f"node {node_id} has incomplete prerequisites: {named}. "
+            + f"Next: {blockers[0].next_command}"
+        )
 
 
 class TransientDispatchError(MilknadoError):
