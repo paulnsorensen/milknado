@@ -768,7 +768,6 @@ def test_runner_writes_done_on_successful_outcome(
         return object()
 
     monkeypatch.setattr(adapters, "LoopAdapter", loop_adapter_stub)
-    monkeypatch.setattr(adapters, "CrgAdapter", object_stub)
 
     class _HostCapacityAcceptor:
         def use_host_capacity(self, port: object) -> None:
@@ -932,14 +931,10 @@ def test_runner_calls_force_stop_on_timeout(
     def loop_adapter_stub(*_args: object, **_kwargs: object) -> _StubLoop:
         return stub_loop
 
-    def object_stub(*_args: object, **_kwargs: object) -> object:
-        return object()
-
     def executor_stub(*_args: object, **_kwargs: object) -> _StubExecutor:
         return _StubExecutor()
 
     monkeypatch.setattr(adapters, "LoopAdapter", loop_adapter_stub)
-    monkeypatch.setattr(adapters, "CrgAdapter", object_stub)
     monkeypatch.setattr(execution, "Executor", executor_stub)
 
     class _ExecConfig:

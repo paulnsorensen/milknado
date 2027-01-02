@@ -61,7 +61,7 @@ from milknado.loop._events import (
 )
 from milknado.loop._run_types import RunConfig, RunState, RunStatus
 from milknado.loop.manager import ManagedRun, RunManager
-from tests.test_execution import FakeCrg, FakeGit
+from tests.test_execution import FakeGit
 
 
 def _iteration_payload(
@@ -354,7 +354,6 @@ def _executor(
         graph=graph,
         git=_as_git_port(git or FakeGit()),
         loop=loop,
-        crg=FakeCrg(),
     )
 
 
@@ -682,7 +681,6 @@ def test_executor_review_helpers_cover_spec_and_missing_reviewer(
         graph=graph,
         git=_as_git_port(FakeGit()),
         loop=_MissingReviewer(),  # pyright: ignore[reportArgumentType]
-        crg=FakeCrg(),
     )
     with pytest.raises(ValueError, match="requires a LoopPort reviewer"):
         _ = no_reviewer._run_review(  # pyright: ignore[reportPrivateUsage]

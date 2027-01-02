@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated
 
 import typer
 
@@ -78,8 +77,6 @@ def init(
     ] = False,
 ) -> None:
     """Initialize milknado in a project directory."""
-    from milknado.adapters.crg import CrgAdapter
-
     project_root = project_root.resolve()
     config_path = find_config(project_root)
 
@@ -107,40 +104,10 @@ def init(
     project.graph.close()
     console.print(f"Database ready: {config.db_path}")
 
-    crg = CrgAdapter(project_root)
-    try:
-        crg.ensure_graph(project_root)
-        console.print("Code-review-graph ready.")
-    except subprocess.CalledProcessError as e:
-        console.print(f"[red]CRG build failed (exit {e.returncode}).[/red]")
-        if stderr := cast(str | bytes | None, e.stderr):
-            console.print(stderr)
-        raise typer.Exit(code=1) from None
-
     if install_rust_tools:
         install_rust_tools_or_exit()
 
     write_worker_hooks(project_root, config)
-
-
-@app.command()
-def index(
-    project_root: ProjectRootArgument = DEFAULT_PROJECT_ROOT,
-) -> None:
-    """Rebuild the code-review-graph index."""
-    from milknado.adapters.crg import CrgAdapter
-
-    project_root = project_root.resolve()
-    _ = load_or_default(project_root)
-    crg = CrgAdapter(project_root)
-    try:
-        crg.build_graph(project_root)
-        console.print("Code-review-graph rebuilt.")
-    except subprocess.CalledProcessError as e:
-        console.print(f"[red]CRG build failed (exit {e.returncode}).[/red]")
-        if stderr := cast(str | bytes | None, e.stderr):
-            console.print(stderr)
-        raise typer.Exit(code=1) from None
 
 
 def _fetch_run_states(
@@ -234,26 +201,6 @@ def rebalance(
     )
     report = run_rebalance(project_root.resolve(), options)
     console.print(render_report(report, dry_run=dry_run), markup=False)
-
-
-@app.command()
-def crg(
-    project_root: ProjectRootArgument = DEFAULT_PROJECT_ROOT,
-) -> None:
-    """Show the code-review-graph architecture overview."""
-    import json
-
-    from milknado.adapters.crg import CrgAdapter
-
-    project_root = project_root.resolve()
-    if not (project_root / ".code-review-graph" / "graph.db").exists():
-        console.print("[dim]No CRG index. Run [bold]milknado index[/bold] to build.[/dim]")
-        raise typer.Exit(code=1)
-
-    adapter = CrgAdapter(project_root)
-    overview = adapter.get_architecture_overview()
-    formatted = json.dumps(overview, indent=2, default=str)
-    console.print(formatted)
 
 
 @app.command("add-node")

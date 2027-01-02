@@ -226,35 +226,6 @@ class FakeGit:
         return ()
 
 
-class FakeCrg:
-    def ensure_graph(self, project_root: Path) -> None:
-        _ = project_root
-
-    def get_impact_radius(self, files: list[str]) -> dict[str, object]:
-        return {"files": files}
-
-    def get_architecture_overview(self) -> dict[str, object]:
-        return {"modules": []}
-
-    def list_communities(
-        self, sort_by: str = "size", min_size: int = 0
-    ) -> list[dict[str, object]]:
-        _ = (sort_by, min_size)
-        return []
-
-    def list_flows(self, sort_by: str = "criticality", limit: int = 50) -> list[dict[str, object]]:
-        _ = (sort_by, limit)
-        return []
-
-    def get_bridge_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-    def get_hub_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-
 class FakeLoop:
     _run_counter: int
 
@@ -471,18 +442,12 @@ def fake_loop() -> FakeLoop:
 
 
 @pytest.fixture()
-def fake_crg() -> FakeCrg:
-    return FakeCrg()
-
-
-@pytest.fixture()
 def executor(
     graph: MikadoGraph,
     fake_git: FakeGit,
     fake_loop: FakeLoop,
-    fake_crg: FakeCrg,
 ) -> Executor:
-    return Executor(graph=graph, git=fake_git, loop=fake_loop, crg=fake_crg)
+    return Executor(graph=graph, git=fake_git, loop=fake_loop)
 
 
 def test_shutdown_intent_refuses_dispatch_before_main_stop(
@@ -1108,13 +1073,12 @@ class TestRunLoopStoppedOutcome:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         loop_adapter.set_run_stopped("run-1")
         loop_adapter.output["run-1"] = ["last worker output"]
         loop_adapter.guidance["run-1"] = ("not delivered",)
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
         root = graph.add_node("root")
         leaf = graph.add_node("leaf", parent_id=root.id)
@@ -1166,12 +1130,11 @@ class TestRunLoopStoppedOutcome:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         for index in range(1, 22):
             loop_adapter.set_run_stopped(f"run-{index}")
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
         root = graph.add_node("root")
         for index in range(21):
@@ -1301,7 +1264,6 @@ class TestRunLoopConcurrencyLimit:
         config: ExecutionConfig,
         fake_git: FakeGit,
         fake_loop: FakeLoop,
-        fake_crg: FakeCrg,
     ) -> None:
         graph = MikadoGraph(tmp_path / "capacity.db", concurrency_limit=1)
         try:
@@ -1309,7 +1271,7 @@ class TestRunLoopConcurrencyLimit:
             busy = graph.add_node("detached", parent_id=root.id)
             waiting = graph.add_node("scheduled", parent_id=root.id)
             graph.claim_node_for_dispatch(busy.id, "detached-parent", now="2026-01-01T00:00:00Z")
-            executor = Executor(graph=graph, git=fake_git, loop=fake_loop, crg=fake_crg)
+            executor = Executor(graph=graph, git=fake_git, loop=fake_loop)
             driver = RunLoop(executor=executor, graph=graph, loop=fake_loop)
 
             assert _dispatch_batch(driver, config, 4) == (0, 0)
@@ -1346,13 +1308,12 @@ class TestRunLoopFailure:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         # Root is not dispatched; only the leaf is. Set the leaf's run to fail.
         loop_adapter = FakeLoop()
         _success(loop_adapter)["run-1"] = False
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1370,12 +1331,11 @@ class TestRunLoopFailure:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         _success(loop_adapter)["run-1"] = False
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1408,7 +1368,6 @@ class TestRunLoopDispatchFailure:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
 
@@ -1416,7 +1375,7 @@ class TestRunLoopDispatchFailure:
             raise RuntimeError("loop exploded")
 
         loop_adapter.generate_loop_md = fail_generate
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1434,11 +1393,10 @@ class TestRunLoopDispatchFailure:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
         root = graph.add_node("root")
         leaf = graph.add_node("missing gates", parent_id=root.id)
@@ -1457,7 +1415,6 @@ class TestRunLoopDispatchFailure:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         call_count = 0
@@ -1479,7 +1436,7 @@ class TestRunLoopDispatchFailure:
             )
 
         loop_adapter.generate_loop_md = fail_first_only  # type: ignore
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1499,7 +1456,6 @@ class TestRunLoopRebaseConflicts:
         self,
         graph: MikadoGraph,
         config: ExecutionConfig,
-        fake_crg: FakeCrg,
     ) -> None:
         fake_git = FakeGit()
         fake_git.rebase_result = RebaseResult(
@@ -1508,7 +1464,7 @@ class TestRunLoopRebaseConflicts:
             detail="CONFLICT (content): Merge conflict in src/models.py",
         )
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1542,13 +1498,11 @@ class TestRunLoopFileConflicts:
         config: ExecutionConfig,
         fake_git: FakeGit,
         fake_loop: FakeLoop,
-        fake_crg: FakeCrg,
     ) -> None:
         executor = Executor(
             graph=graph,
             git=fake_git,
             loop=fake_loop,
-            crg=fake_crg,
         )
         loop = RunLoop(executor=executor, graph=graph, loop=fake_loop)
 
@@ -1573,12 +1527,11 @@ class TestStrictDrain:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         _success(loop_adapter)["run-1"] = False  # leaf-a fails, leaf-b (run-2) succeeds
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1598,7 +1551,6 @@ class TestStrictDrain:
         self,
         graph: MikadoGraph,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
         tmp_path: Path,
     ) -> None:
         """Strict mode + None quality_gates: preflight fails the first node and
@@ -1611,7 +1563,7 @@ class TestStrictDrain:
         )
 
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -1697,7 +1649,6 @@ class TestOrphanCleanupTransientRetries:
         self,
         graph: MikadoGraph,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
         tmp_path: Path,
     ) -> None:
         from milknado.domains.common.errors import TransientDispatchError
@@ -1724,7 +1675,7 @@ class TestOrphanCleanupTransientRetries:
 
         loop.generate_loop_md = fail_thrice  # type: ignore
 
-        executor = _Executor(graph=graph, git=fake_git, loop=loop, crg=fake_crg)
+        executor = _Executor(graph=graph, git=fake_git, loop=loop)
 
         clean_calls: list[int] = []
         worktree_sizes: list[int] = []
@@ -1763,10 +1714,9 @@ class TestRootCompletionViaVerifySpec:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
@@ -1787,11 +1737,10 @@ class TestRootCompletionViaVerifySpec:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         dispatched_ids: list[int] = []
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         original_dispatch = executor.dispatch
 
         def tracking_dispatch(node_id: int, cfg: ExecutionConfig) -> DispatchResult:
@@ -1812,12 +1761,11 @@ class TestRootCompletionViaVerifySpec:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         _success(loop_adapter)["run-1"] = False
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
@@ -1837,7 +1785,6 @@ class TestRootCompletionStructuralFallback:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         verify_calls: list[tuple[str, str]] = []
@@ -1849,7 +1796,7 @@ class TestRootCompletionStructuralFallback:
 
         _set_attr(loop_adapter, "verify_spec", tracking_verify_spec)
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
@@ -1870,14 +1817,10 @@ class TestRootCompletionStructuralFallback:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
-        from milknado.domains.planning.planner import Planner
-
         loop_adapter = LoopAdapter()
-        planner = MagicMock(spec=Planner)
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
-        loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter, planner=planner)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
+        loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
         leaf = graph.add_node("leaf", parent_id=root.id)
@@ -1895,19 +1838,17 @@ class TestRootCompletionStructuralFallback:
         root_node = graph.get_node(root.id)
         assert root_node is not None
         assert root_node.status == NodeStatus.PENDING
-        _mock_attr(planner, "replan_with_delta").assert_not_called()
 
     def test_root_stays_pending_without_spec_when_leaf_not_done(
         self,
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         _success(loop_adapter)["run-1"] = False
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
@@ -1925,12 +1866,11 @@ class TestRootCompletionStructuralFallback:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         _success(loop_adapter)["run-1"] = False
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
@@ -1949,10 +1889,9 @@ class TestRootCompletionStructuralFallback:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root goal")
@@ -2056,7 +1995,6 @@ class TestHandleCompletionTimeout:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         _set_attr(
@@ -2064,7 +2002,7 @@ class TestHandleCompletionTimeout:
             "wait_for_next_completion",
             MagicMock(wraps=loop_adapter.wait_for_next_completion),
         )
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
         root = graph.add_node("root")
         _ = graph.add_node("slow-leaf", parent_id=root.id)
@@ -2080,12 +2018,11 @@ class TestHandleCompletionTimeout:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         from milknado.domains.common.config import MilknadoConfig
 
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         milknado_config = MilknadoConfig(completion_timeout_seconds=60.0)
         loop = RunLoop(
             executor=executor,
@@ -2107,7 +2044,6 @@ class TestHandleCompletionTimeout:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         from milknado.domains.common.errors import CompletionTimeout
 
@@ -2122,7 +2058,7 @@ class TestHandleCompletionTimeout:
 
         _set_attr(loop_adapter, "wait_for_next_completion", raise_timeout)
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -2138,7 +2074,6 @@ class TestHandleCompletionTimeout:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         from milknado.domains.common.errors import CompletionTimeout
 
@@ -2156,7 +2091,7 @@ class TestHandleCompletionTimeout:
 
         _set_attr(loop_adapter, "wait_for_next_completion", raise_timeout)
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -2191,12 +2126,11 @@ class TestHandleCompletionTimeout:
 
 
 class TestVerifySpecGapsPath:
-    def test_gaps_outcome_calls_replan(
+    def test_gaps_outcome_reports_delta_and_keeps_root_pending(
         self,
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         from milknado.domains.common.protocols import VerifySpecResult
 
@@ -2208,24 +2142,22 @@ class TestVerifySpecGapsPath:
 
         loop_adapter.verify_spec = gaps_verify
 
-        from milknado.domains.planning.planner import Planner
-
-        planner = MagicMock(spec=Planner)
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
-        loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter, planner=planner)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
+        loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
         _ = graph.add_node("leaf", parent_id=root.id)
-        _ = loop.run(config, "main", spec_text="spec text")
+        result = loop.run(config, "main", spec_text="spec text")
 
-        _mock_attr(planner, "replan_with_delta").assert_called_once()
+        assert result.root_done is False
+        assert result.verify_outcome is not None
+        assert result.verify_outcome.goal_delta == "add feature X"
 
     def test_root_already_done_skips_verify(
         self,
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
         verify_calls: list[tuple[object, ...]] = []
@@ -2236,7 +2168,7 @@ class TestVerifySpecGapsPath:
 
         loop_adapter.verify_spec = done_verify
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -2253,10 +2185,9 @@ class TestDispatchBatchConcurrencyFull:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -2276,7 +2207,6 @@ class TestKeyboardInterrupt:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
     ) -> None:
         loop_adapter = FakeLoop()
 
@@ -2289,7 +2219,7 @@ class TestKeyboardInterrupt:
 
         _set_attr(loop_adapter, "wait_for_next_completion", raise_interrupt)
 
-        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=loop_adapter)
         loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
 
         root = graph.add_node("root")
@@ -2633,7 +2563,7 @@ class TestOwnerIdleWait:
                 loop.stop_scheduling()
 
         _set_attr(loop, "_process_controls", stop_on_third_scan)
-        _set_attr(loop, "_spec", ("spec: ship it", None))
+        _set_attr(loop, "_spec_text", "spec: ship it")
 
         assert _wait_for_owner_work(loop, config, 4) == 0
         assert verify_calls == ["spec: ship it"]
@@ -2646,10 +2576,9 @@ class TestOwnerIdleWait:
         graph: MikadoGraph,
         config: ExecutionConfig,
         fake_git: FakeGit,
-        fake_crg: FakeCrg,
         fake_loop: FakeLoop,
     ) -> None:
-        executor = Executor(graph=graph, git=fake_git, loop=fake_loop, crg=fake_crg)
+        executor = Executor(graph=graph, git=fake_git, loop=fake_loop)
         loop = RunLoop(executor=executor, graph=graph, loop=fake_loop)
         sleeps: list[float] = []
         _set_attr(loop, "_idle_sleep", sleeps.append)

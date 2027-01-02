@@ -453,35 +453,6 @@ class FakeLoop:
         return output_path
 
 
-class FakeCrg:
-    def ensure_graph(self, project_root: Path) -> None:
-        _ = project_root
-
-    def get_impact_radius(self, files: list[str]) -> dict[str, object]:
-        return {"files": files}
-
-    def get_architecture_overview(self) -> dict[str, object]:
-        return {"modules": []}
-
-    def list_communities(
-        self, sort_by: str = "size", min_size: int = 0
-    ) -> list[dict[str, object]]:
-        _ = (sort_by, min_size)
-        return []
-
-    def list_flows(self, sort_by: str = "criticality", limit: int = 50) -> list[dict[str, object]]:
-        _ = (sort_by, limit)
-        return []
-
-    def get_bridge_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-    def get_hub_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-
 @pytest.fixture()
 def config(tmp_path: Path) -> ExecutionConfig:
     return ExecutionConfig(
@@ -500,7 +471,6 @@ def executor(graph: MikadoGraph) -> Executor:
         graph=graph,
         git=FakeGit(),
         loop=FakeLoop(id_prefix="run"),
-        crg=FakeCrg(),
     )
 
 
@@ -602,7 +572,7 @@ class TestExecutorDispatch:
     def test_default_limit_links_and_counts_one_task_attempt(
         self, graph: MikadoGraph, config: ExecutionConfig
     ) -> None:
-        executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop())
         _ = graph.add_node("task")
         result = executor.dispatch(1, config)
         row = graph.runs.get(result.run_id)
@@ -622,7 +592,7 @@ class TestExecutorDispatch:
     def test_default_limit_missing_command_keeps_failed_without_count(
         self, graph: MikadoGraph, config: ExecutionConfig
     ) -> None:
-        executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop())
         _ = graph.add_node("task")
         result = executor.dispatch(1, config)
         assert result.attempt_id is not None
@@ -707,7 +677,7 @@ class TestExecutorDispatch:
             commit_footer="Co-authored-by: Team <team@example.com>",
         )
         fake_loop = FakeLoop()
-        executor = Executor(graph=graph, git=FakeGit(), loop=fake_loop, crg=FakeCrg())
+        executor = Executor(graph=graph, git=FakeGit(), loop=fake_loop)
         _ = graph.add_node("task")
 
         _ = executor.dispatch(1, footer_config)
@@ -724,7 +694,7 @@ class TestExecutorDispatch:
         the run id later registered with ``graph.runs.start``, and the
         canonical project root — not the dispatch worktree."""
         fake_loop = FakeLoop()
-        ex = Executor(graph=graph, git=FakeGit(), loop=fake_loop, crg=FakeCrg())
+        ex = Executor(graph=graph, git=FakeGit(), loop=fake_loop)
         _ = graph.add_node("task")
 
         result = ex.dispatch(1, config)
@@ -752,7 +722,7 @@ class TestExecutorDispatch:
                 assert attempt is not None and attempt.owner_run_id == run_id
                 super().start_run(run_id)
 
-        executor = Executor(graph=graph, git=FakeGit(), loop=InspectLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=FakeGit(), loop=InspectLoop())
         result = executor.dispatch(node.id, replace(config, max_node_attempts=3))
         run = graph.runs.get(result.run_id)
         assert run is not None and run["attempt_id"] == result.attempt_id
@@ -761,7 +731,7 @@ class TestExecutorDispatch:
         self, graph: MikadoGraph, config: ExecutionConfig
     ) -> None:
         node = graph.add_node("task")
-        executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop())
         result = executor.dispatch(node.id, replace(config, max_node_attempts=3))
         assert result.attempt_id is not None
         assert graph.task_attempts.confirm_execution(
@@ -792,7 +762,7 @@ class TestExecutorDispatch:
                 seen.append(row["attempt_id"])
                 super().start_run(run_id)
 
-        executor = Executor(graph=graph, git=FakeGit(), loop=InspectLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=FakeGit(), loop=InspectLoop())
         bounded = replace(config, max_node_attempts=3)
         first = executor.dispatch(node.id, bounded)
         current = graph.get_node(node.id)
@@ -815,7 +785,7 @@ class TestExecutorDispatch:
         config: ExecutionConfig,
     ) -> None:
         fake_loop = FakeLoop()
-        ex = Executor(graph=graph, git=FakeGit(), loop=fake_loop, crg=FakeCrg())
+        ex = Executor(graph=graph, git=FakeGit(), loop=fake_loop)
         _ = graph.add_node("task")
 
         result = ex.dispatch(1, config)
@@ -838,7 +808,6 @@ class TestExecutorDispatch:
             graph=graph,
             git=FakeGit(),
             loop=fake_loop,
-            crg=FakeCrg(),
         )
         _ = graph.add_node("build feature")
         _ = ex.dispatch(1, replace(config, brief_prepend="Use the project gate."))
@@ -878,7 +847,6 @@ class TestExecutorDispatch:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("refactor auth")
         _ = ex.dispatch(1, config)
@@ -897,7 +865,6 @@ class TestExecutorDispatch:
             graph=graph,
             git=FakeGit(),
             loop=fake_loop,
-            crg=FakeCrg(),
         )
         _ = graph.add_node("do it")
         result = ex.dispatch(1, config)
@@ -913,7 +880,6 @@ class TestExecutorDispatch:
             graph=graph,
             git=FakeGit(),
             loop=FakeLoop(id_prefix="run"),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("track run")
         result = ex.dispatch(1, config)
@@ -931,7 +897,7 @@ class TestExecutorDispatch:
         """Dispatch attaches to an existing parent-owned claim without resetting it."""
         from milknado.domains.dispatch._runstate import now_iso
 
-        ex = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(id_prefix="run"), crg=FakeCrg())
+        ex = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(id_prefix="run"))
         _ = graph.add_node("claimed upstream")
         claim_run_id = "node-1-20260101T000000Z-claim"
         assert graph.claim_node(1, claim_run_id, now=now_iso()) is True
@@ -960,7 +926,7 @@ class TestExecutorDispatch:
 
         dead_pid = 2**31 - 1  # unreapable: os.kill(pid, 0) -> ProcessLookupError
         fake_git = FakeGit()
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("zombie-completer")
         wt = tmp_path / "worktree"
         wt.mkdir()
@@ -999,7 +965,6 @@ class TestExecutorDispatch:
             graph=graph,
             git=fake_git,
             loop=fake_loop,
-            crg=FakeCrg(),
         )
         _ = graph.add_node("doomed task")
         with pytest.raises(RuntimeError, match="loop exploded"):
@@ -1017,7 +982,6 @@ class TestExecutorDispatch:
             graph=graph,
             git=FakeGit(),
             loop=fake_loop,
-            crg=FakeCrg(),
         )
         _ = graph.add_node("doomed task")
         with pytest.raises(RuntimeError, match="loop exploded"):
@@ -1040,7 +1004,7 @@ class TestExecutorDispatch:
         fake_loop = FakeLoop()
         fake_loop.create_run_error = RuntimeError("failure after running")
 
-        ex = Executor(graph=graph, git=fake_git, loop=fake_loop, crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=fake_loop)
         _ = graph.add_node("doomed")
 
         original_mark_pending = graph.mark_pending
@@ -1140,7 +1104,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         _ = ex.dispatch(1, config)
@@ -1166,7 +1129,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         graph.mark_running(1)
@@ -1198,7 +1160,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1236,7 +1197,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         graph.mark_failed(1)
@@ -1265,7 +1225,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         if status is NodeStatus.BLOCKED:
@@ -1290,7 +1249,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1313,7 +1271,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1330,7 +1287,7 @@ class TestExecutorComplete:
         """The landed check must run against the branch work landed on, not a
         default ref — a wrong target would refuse freshly-landed worktrees."""
         fake_git = FakeGit()
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
         wt.mkdir()
@@ -1352,7 +1309,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1376,7 +1332,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1397,7 +1352,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1417,7 +1371,6 @@ class TestExecutorComplete:
             graph=graph,
             git=FakeGit(),
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         root = graph.add_node("root")
         child = graph.add_node("child", parent_id=root.id)
@@ -1438,7 +1391,6 @@ class TestExecutorComplete:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("Add user authentication")
         wt = tmp_path / "worktree"
@@ -1468,7 +1420,7 @@ class TestExecutorComplete:
         abort_error = RebaseAbortError(tmp_path / "worktree", stderr="abort failed")
         fake_git.rebase_error = abort_error
 
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
         wt.mkdir()
@@ -1485,7 +1437,7 @@ class TestExecutorComplete:
         """Generic exceptions from rebase yield failed result with detail."""
         fake_git = FakeGit()
         fake_git.squash_error = RuntimeError("commit failed: nothing to commit")
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
         wt.mkdir()
@@ -1512,7 +1464,7 @@ class TestEnsureCleanWorktree:
                     raise OSError("disk full")
 
         fake_git = BoomGit()
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("first")
         _ = graph.add_node("second")
 
@@ -1539,7 +1491,7 @@ class TestEnsureCleanWorktree:
             def remove_worktree(self, path: Path, target: str = "HEAD") -> None:
                 raise UnlandedWorkError(path, "dirty files:\n M src/app.py")
 
-        ex = Executor(graph=graph, git=RefusingGit(), loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=RefusingGit(), loop=FakeLoop())
         _managed_worktrees(ex)[1] = wt
         with caplog.at_level(logging.WARNING):
             cast(WorktreeManager, attrgetter("_wt")(ex)).ensure_clean(1)
@@ -1626,7 +1578,7 @@ class TestDispatchRelocation:
         suffix on both path and branch (the orphan still holds the original
         branch checked out), and the orphan survives untouched."""
         fake_git = FakeGit()
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         occupied = config.project_root / "milknado-1-task"
         occupied.mkdir()
@@ -1648,7 +1600,7 @@ class TestDispatchRelocation:
         config: ExecutionConfig,
     ) -> None:
         fake_git = FakeGit()
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         result = ex.dispatch(1, config)
         assert result.worktree == config.project_root / "milknado-1-task"
@@ -1660,7 +1612,7 @@ class TestDispatchRelocation:
         config: ExecutionConfig,
     ) -> None:
         fake_git = FakeGit()
-        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         (config.project_root / "milknado-1-task").mkdir()
         (config.project_root / "milknado-1-task-2").mkdir()
@@ -1705,7 +1657,6 @@ class TestExecutorFail:
             graph=graph,
             git=fake_git,
             loop=FakeLoop(),
-            crg=FakeCrg(),
         )
         _ = graph.add_node("task")
         wt = tmp_path / "worktree"
@@ -1720,7 +1671,7 @@ class TestExecutorFail:
         tmp_path: Path,
     ) -> None:
         fake_git = FakeGit()
-        executor = Executor(graph=graph, git=fake_git, loop=FakeLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=fake_git, loop=FakeLoop())
         _ = graph.add_node("task")
         worktree = tmp_path / "worktree"
         worktree.mkdir()
@@ -1745,7 +1696,7 @@ class TestExecutorFail:
             def remove_worktree(self, path: Path, target: str = "HEAD") -> None:
                 raise UnlandedWorkError(path, "unlanded commits (not on main):\nabc123 wip")
 
-        executor = Executor(graph=graph, git=RefusingGit(), loop=FakeLoop(), crg=FakeCrg())
+        executor = Executor(graph=graph, git=RefusingGit(), loop=FakeLoop())
         _ = graph.add_node("task")
         worktree = tmp_path / "worktree"
         worktree.mkdir()
@@ -1782,9 +1733,7 @@ class TestExecutorFail:
             def remove_worktree(self, path: Path, target: str = "HEAD") -> None:
                 raise UnlandedWorkError(path, "unlanded commits (not on main):\nabc123 wip")
 
-        ex = Executor(
-            graph=graph, git=RefusingGit(), loop=FakeLoop(id_prefix="run"), crg=FakeCrg()
-        )
+        ex = Executor(graph=graph, git=RefusingGit(), loop=FakeLoop(id_prefix="run"))
         _ = graph.add_node("task")
         result = ex.dispatch(1, config)
         Path(result.worktree).mkdir(exist_ok=True)
@@ -1914,7 +1863,7 @@ class TestDispatchRetry:
             dispatch_max_retries=2,
             dispatch_backoff_seconds=0.0,
         )
-        ex = Executor(graph=graph, git=FakeGit(), loop=BurstLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=FakeGit(), loop=BurstLoop())
         _ = graph.add_node("task")
         _ = ex.dispatch(1, config_retry)
         assert call_count == 2  # one transient failure, then success
@@ -1944,7 +1893,7 @@ class TestDispatchRetry:
             ) -> FakeRun:
                 raise ValueError("bad config")
 
-        ex = Executor(graph=graph, git=FakeGit(), loop=FailLoop(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=FakeGit(), loop=FailLoop())
         _ = graph.add_node("task")
         with pytest.raises(ValueError, match="bad config"):
             _ = ex.dispatch(1, config)
@@ -1982,7 +1931,7 @@ class TestDispatchRetry:
             dispatch_max_retries=1,
             dispatch_backoff_seconds=0.0,
         )
-        ex = Executor(graph=graph, git=FakeGit(), loop=AlwaysTransient(), crg=FakeCrg())
+        ex = Executor(graph=graph, git=FakeGit(), loop=AlwaysTransient())
         _ = graph.add_node("task")
         with pytest.raises(TransientDispatchError):
             _ = ex.dispatch(1, config_retry)
@@ -2017,7 +1966,7 @@ def test_dispatch_rejects_lost_run_id_fence(
     _ = graph.add_node("lost fence")
     git = FakeGit()
     loop = FakeLoop(id_prefix="fence")
-    executor = Executor(graph=graph, git=git, loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=git, loop=loop)
     monkeypatch.setattr(graph.task_attempts, "adopt_owner", _fence_lost)
     with pytest.raises(ValueError, match="dispatch fence lost"):
         _ = executor.dispatch(1, config)
@@ -2044,7 +1993,7 @@ def test_dispatch_fence_loss_unconfirmed_stop_preserves_worktree(
     git = FakeGit()
     loop = FakeLoop(id_prefix="wedged-fence")
     loop.force_stop_result = False
-    executor = Executor(graph=graph, git=git, loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=git, loop=loop)
     run_id = "node-1-20261001T184404Z-5429e0cf"
 
     def fixed_run_id(_node_id: int) -> str:
@@ -2081,7 +2030,7 @@ def test_dispatch_fence_loss_force_stop_raise_preserves_worktree(
     git = FakeGit()
     loop = FakeLoop(id_prefix="raising-fence")
     loop.force_stop_raises = RuntimeError("loop manager wedged")
-    executor = Executor(graph=graph, git=git, loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=git, loop=loop)
     monkeypatch.setattr(graph.task_attempts, "adopt_owner", _fence_lost)
     with pytest.raises(PreservedWorkerRun) as aborted:
         _ = executor.dispatch(1, config)
@@ -2101,7 +2050,7 @@ def test_post_replace_setup_failure_tracks_current_owner(
     task = graph.add_node("post-replace setup failure")
     loop = FakeLoop(id_prefix="postreplace")
     loop.force_stop_result = False
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
 
     def fail_after_replace(_node_id: int) -> None:
         raise OSError("dispatch timestamp failed")
@@ -2130,7 +2079,7 @@ def test_watcher_spawn_failure_after_start_stops_and_finalizes(
 
     _ = graph.add_node("watcher spawn fails")
     loop = FakeLoop(id_prefix="spawnfail")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
 
     def _boom(_root: Path) -> Path:
         raise OSError("read-only .milknado")
@@ -2166,7 +2115,7 @@ def test_watcher_spawn_failure_unconfirmed_stop_preserves_worktree(
     git = FakeGit()
     loop = FakeLoop(id_prefix="spawnwedged")
     loop.force_stop_result = False
-    executor = Executor(graph=graph, git=git, loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=git, loop=loop)
 
     def _boom(_root: Path) -> Path:
         raise OSError("read-only .milknado")
@@ -2204,7 +2153,7 @@ def test_unconfirmed_stop_aborted_run_finalized_when_loop_self_exits(
     git = FakeGit()
     loop = FakeLoop(live=True, id_prefix="selfexit")
     loop.force_stop_result = False
-    executor = Executor(graph=graph, git=git, loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=git, loop=loop)
     monkeypatch.setattr(graph.task_attempts, "adopt_owner", _fence_lost)
     with pytest.raises(PreservedWorkerRun) as aborted:
         _ = executor.dispatch(1, config)
@@ -2246,7 +2195,7 @@ def test_unconfirmed_stop_blocks_retry_from_starting_second_worker(
     _ = graph.add_node("unconfirmed stop retry")
     loop = FakeLoop(id_prefix="race")
     loop.force_stop_result = False  # the post-start abort's stop never confirms
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
 
     def _boom(_root: Path) -> Path:
         raise OSError("transient watcher-setup failure")
@@ -2268,7 +2217,7 @@ def test_unconfirmed_stop_blocks_retry_from_starting_second_worker(
 def test_preserved_abort_finalizes_only_its_owner(graph: MikadoGraph) -> None:
     task = graph.add_node("claimed task")
     assert graph.claim_node(task.id, "other-owner", now="2026-01-01T00:00:00Z")
-    executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(), crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop())
 
     executor.finish_preserved_abort(task.id, "lost-owner", "aborted-worker")
     current = graph.get_node(task.id)
@@ -2287,7 +2236,7 @@ def test_force_stop_run_registers_unconfirmed_before_attempting_stop(
 ) -> None:
     """The public stop wrapper registers before its delegate can kill a run."""
     loop = FakeLoop(id_prefix="registerfirst")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
 
     entered = threading.Event()
     release = threading.Event()
@@ -2316,7 +2265,7 @@ def test_force_stop_run_registers_unconfirmed_before_attempting_stop(
 
 def test_executor_stop_run_owns_unconfirmed_registration(graph: MikadoGraph) -> None:
     loop = FakeLoop(id_prefix="stop-wrapper")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
 
     loop.stop_result = False
     assert executor.stop_run("run-stop-wrapper") is False
@@ -2329,7 +2278,7 @@ def test_executor_stop_run_owns_unconfirmed_registration(graph: MikadoGraph) -> 
 
 def test_executor_stop_wrappers_register_failures(graph: MikadoGraph) -> None:
     loop = FakeLoop()
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
 
     loop.stop_raises = RuntimeError("stop failed")
     with pytest.raises(RuntimeError, match="stop failed"):
@@ -2353,7 +2302,7 @@ def test_review_redispatch_fence_loss_stops_and_finalizes_fresh_run(
     with its row left to zombie as 'running'."""
     _ = graph.add_node("redispatch fence lost")
     loop = FakeLoop(id_prefix="rd")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     result = executor.dispatch(1, config)
     node = graph.get_node(1)
     assert node is not None
@@ -2390,7 +2339,7 @@ def test_review_redispatch_fence_loss_unconfirmed_stop_leaves_row_running(
     _ = graph.add_node("redispatch wedged fence")
     loop = FakeLoop(id_prefix="rdwedged")
     loop.force_stop_result = False
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     result = executor.dispatch(1, config)
     node = graph.get_node(1)
     assert node is not None
@@ -2413,7 +2362,7 @@ def test_review_redispatch_adopted_owner_fence_loss_stops_fresh_run(
     longer matches the owner fence must also stop + finalize the fresh run."""
     _ = graph.add_node("adopted fence lost")
     loop = FakeLoop(id_prefix="adopted")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     result = executor.dispatch(1, config)
     node = graph.get_node(1)
     assert node is not None
@@ -2446,7 +2395,7 @@ def test_review_redispatch_finalizes_prior_round_even_when_fresh_run_fails_to_st
     the finalize calls ran, leaving the prior round zombied 'running' forever."""
     _ = graph.add_node("redispatch fresh run fails to start")
     loop = FakeLoop(id_prefix="redispatchboom")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     result = executor.dispatch(1, config)
     node = graph.get_node(1)
     assert node is not None
@@ -2488,7 +2437,7 @@ def test_finalize_worker_run_swallows_finish_run_failure(
     is swallowed and logged loud, like the dispatch insert."""
     from milknado.domains.common.types import RunResult
 
-    executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop(), crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=FakeLoop())
 
     def _get_run(_run_id: str) -> dict[str, str]:
         return {"status": "running"}
@@ -2525,7 +2474,7 @@ def test_watcher_retries_after_force_stop_raise(
 
     _ = graph.add_node("force stop raise retries")
     loop = FakeLoop(live=True, id_prefix="fstopraise")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     result = executor.dispatch(1, config)
 
     real_sleep = time.sleep
@@ -2579,7 +2528,7 @@ def test_watcher_does_not_overwrite_a_completion_that_won_the_race(
 
     _ = graph.add_node("cancel races completion")
     loop = FakeLoop(live=True, id_prefix="racecomplete")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop)
     result = executor.dispatch(1, config)
 
     # Simulate the loop committing completion just before the force-stop lands.

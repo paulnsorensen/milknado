@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from milknado.domains.common.config import MilknadoConfig
 
-PROBED_TOOLS = ("git", "code-review-graph")
+PROBED_TOOLS = ("git",)
 
 
 @dataclass(frozen=True)

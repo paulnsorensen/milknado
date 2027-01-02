@@ -17,7 +17,6 @@ import pytest
 from milknado.adapters import FlockSlotPool
 from milknado.adapters.loop import LoopAdapter
 from milknado.domains.common import (
-    CrgPort,
     GitPort,
     LoopPort,
     NodeStatus,
@@ -176,7 +175,6 @@ def test_executor_does_not_discard_unconfirmed_worker_worktree(
         graph,
         cast(GitPort, git),
         cast(LoopPort, MagicMock()),
-        cast(CrgPort, MagicMock()),
     )
     pool = FlockSlotPool(1)
     executor.use_host_capacity(pool)
@@ -220,9 +218,7 @@ def test_adopted_parent_preserves_actual_worker_run_id(
     assert graph.replace_run_id(node_id, "owner", "parent")
     loop = MagicMock()
     git = MagicMock()
-    executor = Executor(
-        graph, cast(GitPort, git), cast(LoopPort, loop), cast(CrgPort, MagicMock())
-    )
+    executor = Executor(graph, cast(GitPort, git), cast(LoopPort, loop))
     try:
         with pytest.raises(PreservedWorkerRun) as preserved:
             executor.fail(node_id)

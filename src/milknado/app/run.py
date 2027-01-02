@@ -140,7 +140,6 @@ class ExecutionController:
         feature_branch: str,
         strict: bool = False,
         spec_text: str | None = None,
-        spec_path: Path | None = None,
         allow_protected: bool = False,
         await_owner_work: bool = False,
     ) -> RunLoopResult:
@@ -158,7 +157,6 @@ class ExecutionController:
                     concurrency_limit=self._concurrency_limit,
                     strict=strict,
                     spec_text=spec_text,
-                    spec_path=spec_path,
                     process_controls=self._drain_controls,
                     interactive=False,
                     await_owner_work=await_owner_work,
@@ -385,7 +383,7 @@ def build_execution_controller(
 ) -> ExecutionController:
     """Compose the sole UI-facing execution API from application dependencies."""
     graph.register_controller_master()
-    from milknado.adapters import CrgAdapter, GitAdapter, LoopAdapter
+    from milknado.adapters import GitAdapter, LoopAdapter
     from milknado.app.worker_recovery import reconcile_loop_workers
     from milknado.domains.dispatch import reconcile_orphaned_runs
     from milknado.domains.execution import Executor, RunLoop
@@ -399,7 +397,6 @@ def build_execution_controller(
         graph=graph,
         git=GitAdapter(project_root),
         loop=loop_adapter,
-        crg=CrgAdapter(project_root),
     )
     executor.use_host_capacity(FlockSlotPool(config.host_worker_limit))
     loop = RunLoop(

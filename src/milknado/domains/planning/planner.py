@@ -215,14 +215,6 @@ class Planner:
         created = apply_batches_to_graph(self._graph, plan, manifest, parent_id=parent_id)
         return len(created)
 
-    def replan_with_delta(
-        self,
-        goal_delta: str,
-        project_root: Path,
-        spec_path: Path | None = None,
-    ) -> PlanResult:
-        return self.launch(goal_delta, project_root, spec_path=spec_path)
-
     def _run_validation_hook(
         self,
         manifest: PlanChangeManifest,

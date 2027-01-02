@@ -90,7 +90,6 @@ from milknado.loop import RunStatus
 
 if TYPE_CHECKING:
     from milknado.domains.common.protocols import (
-        CrgPort,
         GitPort,
         GraphReadPort,
         HostCapacityPort,
@@ -421,7 +420,6 @@ class Executor:
         graph: MikadoGraph,
         git: GitPort,
         loop: LoopPort,
-        crg: CrgPort,
     ) -> None:
 
         self._context_by_node: dict[int, NodeExecutionContext] = {}
@@ -434,7 +432,6 @@ class Executor:
         self._graph: MikadoGraph = graph
         self._wt: WorktreeManager = WorktreeManager(git)
         self._loop: LoopPort = loop
-        self._crg: CrgPort = crg
         self._slots: SlotLedger = SlotLedger()
 
     def use_host_capacity(self, port: HostCapacityPort) -> None:

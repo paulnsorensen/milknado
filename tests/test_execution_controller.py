@@ -214,7 +214,6 @@ def test_controller_delegates_run_and_control_ports() -> None:
         "concurrency_limit": None,
         "strict": True,
         "spec_text": "spec",
-        "spec_path": None,
         "interactive": False,
         "await_owner_work": False,
     }

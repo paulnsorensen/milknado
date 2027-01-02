@@ -5,7 +5,6 @@ import logging
 import time
 from collections import deque
 from collections.abc import Callable
-from pathlib import Path
 from threading import Lock
 from types import MappingProxyType
 from typing import TYPE_CHECKING
@@ -62,7 +61,6 @@ if TYPE_CHECKING:
     from milknado.domains.common.protocols import LoopPort
     from milknado.domains.execution.executor import ExecutionConfig, Executor
     from milknado.domains.graph import MikadoGraph
-    from milknado.domains.planning import Planner
 
 _logger = logging.getLogger("milknado")
 _ETA_SAMPLE_SIZE_DEFAULT = 10
@@ -76,14 +74,12 @@ class RunLoop:
         graph: MikadoGraph,
         loop: LoopPort,
         config: MilknadoConfig | None = None,
-        planner: Planner | None = None,
         shutdown_requested: Callable[[], bool] | None = None,
     ) -> None:
         self._executor: Executor = executor
         self._graph: MikadoGraph = graph
         self._loop: LoopPort = loop
         self._milknado_config: MilknadoConfig | None = config
-        self._planner: Planner | None = planner
         eta_n = config.eta_sample_size if config else _ETA_SAMPLE_SIZE_DEFAULT
         self._scheduler: Scheduler = Scheduler(eta_n)
         self._logs: deque[str] = deque(maxlen=30)
@@ -99,7 +95,7 @@ class RunLoop:
         self._shutdown_requested: Callable[[], bool] | None = shutdown_requested
         self._scheduling_lock: Lock = Lock()
         self._logged_blocks: set[tuple[int, int, tuple[str, ...]]] = set()
-        self._spec: tuple[str | None, Path | None] = (None, None)
+        self._spec_text: str | None = None
         self._idle_settled_graph: IdleGraphState | None = None
         self._verify_outcome: VerifyOutcome | None = None
 
@@ -272,7 +268,6 @@ class RunLoop:
         concurrency_limit: int = 4,
         strict: bool = False,
         spec_text: str | None = None,
-        spec_path: Path | None = None,
         process_controls: Callable[[], None] | None = None,
         *,
         interactive: bool = True,
@@ -285,7 +280,7 @@ class RunLoop:
         self._scheduler.reset_run()
         self._logged_blocks.clear()
         self._log_path = None
-        self._spec = (spec_text, spec_path)
+        self._spec_text = spec_text
         self._idle_settled_graph, self._verify_outcome = None, None
         if self._process_controls is not None:
             self._process_controls()
@@ -314,7 +309,7 @@ class RunLoop:
             )
             emit_final_telemetry(result, self._scheduler.view().stopped, interrupted)
 
-        verify_outcome = self._verify_if_scheduling_open(spec_text, spec_path, config)
+        verify_outcome = self._verify_if_scheduling_open(spec_text)
         root = self._graph.get_root()
         return dataclasses.replace(
             result,
@@ -391,7 +386,7 @@ class RunLoop:
             self._idle_settled_graph = settle_once(
                 self._graph,
                 self._idle_settled_graph,
-                lambda: self._verify_if_scheduling_open(*self._spec, config),
+                lambda: self._verify_if_scheduling_open(self._spec_text),
             )
             root = self._graph.get_root()
             if root is not None and root.status == NodeStatus.DONE:
@@ -489,20 +484,15 @@ class RunLoop:
                 return 0, 0
             return self._dispatch_batch(config, concurrency_limit)
 
-    def _verify_if_scheduling_open(
-        self,
-        spec_text: str | None,
-        spec_path: Path | None,
-        config: ExecutionConfig,
-    ) -> VerifyOutcome | None:
+    def _verify_if_scheduling_open(self, spec_text: str | None) -> VerifyOutcome | None:
         with self._scheduling_lock:
             if self._scheduler.view().scheduling_stopped or (
                 self._shutdown_requested is not None and self._shutdown_requested()
             ):
                 return None
-            verifier = RunVerifier(self._graph, self._loop, self._scheduler, self._planner)
+            verifier = RunVerifier(self._graph, self._loop, self._scheduler)
             if spec_text:
-                outcome = verifier.maybe_verify_spec(spec_text, spec_path, config)
+                outcome = verifier.maybe_verify_spec(spec_text)
                 self._verify_outcome = outcome or self._verify_outcome
                 return self._verify_outcome
             verifier.complete_root_if_settled()

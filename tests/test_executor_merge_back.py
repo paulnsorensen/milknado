@@ -32,7 +32,7 @@ import milknado.domains.execution.executor as _executor_module
 from milknado.adapters.git import GitAdapter
 from milknado.domains.common.config import Gate
 from milknado.domains.common.errors import GitOperationError
-from milknado.domains.common.protocols import CrgPort, GitPort, LoopPort
+from milknado.domains.common.protocols import GitPort, LoopPort
 from milknado.domains.common.types import RebaseResult
 from milknado.domains.execution._node_context import NodeExecutionContext
 from milknado.domains.execution.executor import ExecutionConfig, Executor, WorktreeManager
@@ -52,10 +52,6 @@ def _git_port(value: object) -> GitPort:
 
 def _loop_port(value: object) -> LoopPort:
     return cast(LoopPort, value)
-
-
-def _crg_port(value: object) -> CrgPort:
-    return cast(CrgPort, value)
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -119,9 +115,7 @@ class TestMergeBackIntegration:
         graph = MikadoGraph(tmp_path / "g.db")
         try:
             _ = _running_node(graph, wt, branch)
-            ex = Executor(
-                graph=graph, git=git, loop=_loop_port(_NoLoop()), crg=_crg_port(_NoCrg())
-            )
+            ex = Executor(graph=graph, git=git, loop=_loop_port(_NoLoop()))
             result = ex.complete(1, "feature")
         finally:
             graph.close()
@@ -146,9 +140,7 @@ class TestMergeBackIntegration:
         graph = MikadoGraph(tmp_path / "g.db")
         try:
             _ = _running_node(graph, tmp_path / "stale-worktree", branch)
-            ex = Executor(
-                graph=graph, git=git, loop=_loop_port(_NoLoop()), crg=_crg_port(_NoCrg())
-            )
+            ex = Executor(graph=graph, git=git, loop=_loop_port(_NoLoop()))
             ex._context_by_node[1] = NodeExecutionContext(  # pyright: ignore[reportPrivateUsage]
                 worker_run_id="worker-1",
                 owner_fence=None,
@@ -184,9 +176,7 @@ class TestMergeBackIntegration:
         graph = MikadoGraph(tmp_path / "g.db")
         try:
             _ = _running_node(graph, wt, branch)
-            ex = Executor(
-                graph=graph, git=git, loop=_loop_port(_NoLoop()), crg=_crg_port(_NoCrg())
-            )
+            ex = Executor(graph=graph, git=git, loop=_loop_port(_NoLoop()))
             _ = ex.complete(1, "feature")
         finally:
             graph.close()
@@ -208,9 +198,7 @@ class TestMergeBackIntegration:
         graph = MikadoGraph(tmp_path / "g.db")
         try:
             _ = _running_node(graph, wt, branch)
-            ex = Executor(
-                graph=graph, git=git, loop=_loop_port(_NoLoop()), crg=_crg_port(_NoCrg())
-            )
+            ex = Executor(graph=graph, git=git, loop=_loop_port(_NoLoop()))
             _ = ex.complete(1, "feature")
         finally:
             graph.close()
@@ -239,9 +227,7 @@ class TestMergeBackIntegration:
             _ = graph.add_node("Add the added() helper")
             graph.mark_running(1, worktree_path=str(wt), branch_name=branch, run_id="run-1")
             graph.runs.start("run-1", 1, "run.log", "2026-01-01T00:00:00+00:00", 300)
-            ex = Executor(
-                graph=graph, git=git, loop=_loop_port(_NoLoop()), crg=_crg_port(_NoCrg())
-            )
+            ex = Executor(graph=graph, git=git, loop=_loop_port(_NoLoop()))
             ex._context_by_node[1] = NodeExecutionContext(  # pyright: ignore[reportPrivateUsage]
                 worker_run_id="run-1",
                 owner_fence=None,
@@ -542,7 +528,6 @@ class TestDispatchRelocationIntegration:
                 graph=graph,
                 git=git,
                 loop=_loop_port(_DispatchLoop()),
-                crg=_crg_port(_NoCrg()),
             )
             config = ExecutionConfig(
                 execution_agent="claude",
@@ -580,7 +565,6 @@ class TestDispatchRelocationIntegration:
                 graph=graph,
                 git=git,
                 loop=_loop_port(_DispatchLoop()),
-                crg=_crg_port(_NoCrg()),
             )
             config = ExecutionConfig(
                 execution_agent="claude",
@@ -720,8 +704,3 @@ class _RecordingGit:
 
 class _NoLoop:
     """Executor.complete never touches the loop port; present only to satisfy ctor."""
-
-
-class _NoCrg:
-    def __getattr__(self, _name: str):
-        raise AssertionError("crg must not be used during complete()")

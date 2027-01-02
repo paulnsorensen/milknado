@@ -11,7 +11,7 @@ from milknado.domains.common import NodeStatus
 from milknado.domains.common.config import Gate
 from milknado.domains.execution import ExecutionConfig, Executor, RunLoop
 from milknado.domains.graph import MikadoGraph
-from tests.test_run_loop import FakeCrg, FakeGit, FakeLoop
+from tests.test_run_loop import FakeGit, FakeLoop
 
 
 def _proof_loop(graph: MikadoGraph) -> FakeLoop:
@@ -35,7 +35,7 @@ def test_sole_failed_task_retry_obeys_strict_stop(tmp_path: Path, strict: bool) 
     graph = MikadoGraph(tmp_path / "graph.db")
     loop_adapter = _proof_loop(graph)
     loop_adapter.set_run_fails("run-1")
-    executor = Executor(graph=graph, git=FakeGit(), loop=loop_adapter, crg=FakeCrg())
+    executor = Executor(graph=graph, git=FakeGit(), loop=loop_adapter)
     run_loop = RunLoop(executor=executor, graph=graph, loop=loop_adapter)
     config = ExecutionConfig(
         execution_agent="claude",

@@ -23,7 +23,7 @@ from milknado.domains.graph import MikadoGraph, RunRecord
 from milknado.mcp._core import open_graph
 from milknado.mcp.loop import milknado_run_loop_poll
 from milknado.mcp.run import milknado_run_cancel, milknado_run_list
-from tests.test_execution import FakeCrg, FakeGit, FakeLoop
+from tests.test_execution import FakeGit, FakeLoop
 
 
 class _DispatchGitFixture(Protocol):
@@ -70,7 +70,6 @@ def _executor(graph: MikadoGraph) -> Executor:
         graph=graph,
         git=_as_git_port(FakeGit()),
         loop=_as_loop_port(FakeLoop()),
-        crg=FakeCrg(),
     )
 
 
@@ -93,7 +92,6 @@ def _executor_with_loop(graph: MikadoGraph, loop: FakeLoop | None = None) -> Exe
         graph=graph,
         git=_as_git_port(FakeGit()),
         loop=_as_loop_port(loop or FakeLoop()),
-        crg=FakeCrg(),
     )
 
 

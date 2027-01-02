@@ -242,35 +242,6 @@ class _FakeLoop:
         return output_path
 
 
-class _FakeCrg:
-    def ensure_graph(self, project_root: Path) -> None:
-        _ = project_root
-
-    def get_impact_radius(self, files: list[str]) -> dict[str, object]:
-        return {"files": files}
-
-    def get_architecture_overview(self) -> dict[str, object]:
-        return {"modules": []}
-
-    def list_communities(
-        self, sort_by: str = "size", min_size: int = 0
-    ) -> list[dict[str, object]]:
-        _ = (sort_by, min_size)
-        return []
-
-    def list_flows(self, sort_by: str = "criticality", limit: int = 50) -> list[dict[str, object]]:
-        _ = (sort_by, limit)
-        return []
-
-    def get_bridge_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-    def get_hub_nodes(self, top_n: int = 10) -> list[dict[str, object]]:
-        _ = top_n
-        return []
-
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -295,7 +266,7 @@ def config(tmp_path: Path) -> ExecutionConfig:
 
 @pytest.fixture()
 def executor(graph: MikadoGraph) -> Executor:
-    return Executor(graph=graph, git=_FakeGit(), loop=_FakeLoop(), crg=_FakeCrg())
+    return Executor(graph=graph, git=_FakeGit(), loop=_FakeLoop())
 
 
 # ---------------------------------------------------------------------------
@@ -383,7 +354,7 @@ class TestCompletionDuration:
     ) -> None:
         fake_git = _FakeGit()
         fake_git.rebase_result = RebaseResult(success=False)
-        ex = Executor(graph=graph, git=fake_git, loop=_FakeLoop(), crg=_FakeCrg())
+        ex = Executor(graph=graph, git=fake_git, loop=_FakeLoop())
         _ = graph.add_node("conflicted task")
         _ = ex.dispatch(1, config)
 
